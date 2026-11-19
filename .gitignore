@@ -1,0 +1,19 @@
+__pycache__/
+*.pyc
+
+.venv/
+venv/
+env/
+
+.idea/
+.vscode/
+.DS_Store
+
+# Everything under data/ is downloaded or derived -- regenerable by re-running
+# scripts/01..03, and ~2 MB of German law XML besides.
+data/
+
+# Cached API answers from the step 6 eval; re-gradable, and they cost money
+# rather than being source. eval/results_retrieval.json IS tracked: it is free
+# to regenerate and useful to diff across changes.
+eval/runs/

@@ -964,3 +964,160 @@ with fixtures for the failure modes §9 names: 45-minutes-for-an-8-hour-day, the
 hedged "roughly half an hour", a fabricated § id, and a negative case answered
 confidently anyway. So when the key arrives, a bad grade will mean a bad
 answer, not a bad grader.
+
+## 12. Step 2b — following cross-references, and what it can't reach
+
+§11 left the derogation problem open with three candidate fixes and a note to
+choose against real questions rather than fit to two invented ones. The first
+candidate — follow cross-references at ingest — turned out to be cheap enough
+to build and measure in an afternoon, so it is built, behind a flag, off by
+default. The measurement is what follows; the decision to make it the default
+still waits for real questions.
+
+### First: the claim in §11 was wrong about q16
+
+§11 said cross-reference expansion "would catch both misses." It catches one.
+
+Building the citation graph makes the reason plain. **ArbZG § 18 is an isolated
+node.** It cites no section of the ArbZG and no section of the ArbZG cites it.
+Both of its § references point at *other statutes*:
+
+```
+"leitende Angestellte im Sinne des § 5 Abs. 3 des Betriebsverfassungsgesetzes"
+"Besatzungsmitglieder ... im Sinne des § 3 des Seearbeitsgesetzes"
+```
+
+Which is exactly what a *Nichtanwendung* provision does: a section that
+disapplies the whole statute has no reason to name any part of it, only the
+other laws that take over. So no cross-reference method of any depth reaches
+§ 18 — the graph has no edge to walk. 16 of the 82 sections are isolated this
+way, and the list is worth a look before anyone builds on the graph:
+`py scripts/02b_xref.py` prints it.
+
+q19's gold is reachable: ArbZG § 10 opens "Abweichend von § 9", and § 9 is
+retrieved at rank 2.
+
+### The parsing bug that hid this, which is the kind to expect
+
+The first classifier reported § 18 as citing ArbZG § 5, making it look
+reachable. The guard meant to reject external references was
+
+```python
+r"[^.;:]{0,60}?\bdes\s+\w+gesetzes"      # wrong
+```
+
+and `[^.;:]` cannot cross the period in **"Abs. 3"**. The law name sits *after*
+the subdivision marker, so the guard never saw "des Betriebsverfassungs-
+gesetzes" and the reference was booked as intra-law. The fix is to step over
+the subdivision markers explicitly:
+
+```python
+SUBDIV = r"(?:\s*(?:Abs\.|Absatz|Nr\.|Nummer|Satz|Halbsatz|S\.)\s*\d+[a-z]?)*"
+```
+
+Worth dwelling on, because of how it fails: nothing crashes, no test goes red,
+and the graph simply contains an edge that does not exist. It would have sent
+the next person chasing a fix for q16 that cannot work, with the graph
+cheerfully confirming the plan. Both this and the penalty case below are now
+pinned in `eval/test_xref.py` (29 checks, no model, no key).
+
+### Edge kind is the whole fix, because cosine ranking reproduces the failure
+
+The obvious design — let the graph decide *membership*, let cosine decide
+*order* — does not work, and fails in a way worth recording. On q19 with three
+expansion slots it returned § 14 (0.765), § 11 (0.761) and § 22 (0.760), and
+left the gold § 10 out at **0.753**. The graph had reached the right section
+and then similarity discarded it, for the same reason retrieval missed it in
+the first place. **If the ordering signal is the broken one, membership does
+not save you.**
+
+German statute marks the relationship lexically, in the words just before the
+§, and the two markers point opposite ways:
+
+| marker | count | means |
+|---|---:|---|
+| `abweichend von § 9` | 24 | a real derogation — the thing we want |
+| `entgegen § 9 Abs. 1` | 33 | a **penalty** listing — the thing that poisons it |
+
+`entgegen` is the trap. ArbZG § 22 (*Bußgeldvorschriften*) enumerates nearly
+every section in the statute that way, so § 22 is a neighbour of *everything*
+— 15 edges, the widest fan-out in the corpus — and as a plain edge it crowds
+out whatever we were trying to reach. A *Bußgeldvorschrift* is also almost
+never the answer to a question about what the law permits. Penalty edges are
+therefore recorded and then excluded from expansion.
+
+So the ordering is: derogations first, plain references second, penalties never,
+and cosine demoted to a tie-break *within* each tier. Of 127 intra-law edges:
+9 derogation, 12 penalty, 106 plain.
+
+### Expansion appends, it never reallocates
+
+The other constraint comes from §11's own warning that q20, q21 and q22 have
+their gold at rank exactly 5. Spending top-k slots on neighbours would buy q19
+and lose those three. So the expanded sections are **extra**: the semantic
+top-k arrives untouched and the run comes back k+N long. The cost lands on
+prompt size, which is a trade a reader can judge, rather than on recall, which
+would have been a silent loss.
+
+### Results, with the control that matters
+
+Comparing against plain k=5 would be dishonest — the expanded config is handed
+more sections, so of course it does better. The comparison that isolates the
+graph's contribution is **equal slots**: `k=5 +3xref` against plain `k=8`.
+
+| config | slots | hit@1 | recall | MRR | golds via graph |
+|---|---:|---:|---:|---:|---:|
+| semantic k=5 | 5 | 0.59 | 0.909 | 0.709 | 0 |
+| semantic k=8 | 8 | 0.59 | **0.909** | 0.709 | 0 |
+| semantic k=5 +1xref | 6 | 0.59 | **0.955** | 0.717 | 1 |
+| semantic k=5 +3xref | 8 | 0.59 | 0.955 | 0.717 | 1 |
+
+The control is the result. **Plain k=8 scores exactly what k=5 scores** — three
+more similarity slots buy nothing at all, and still miss both questions, which
+is a sharper restatement of §6 than anything measured so far: the ranking below
+rank 5 is not carrying usable signal. The same three slots spent on the
+citation graph buy q19.
+
+And the gain is entirely captured by **+1**: recall is flat at 0.955 from +1
+through +5, because the derogation tier is ordered first and there is only one
+derogation to find. The recommended config is therefore one extra section —
+median 832 characters — not three:
+
+```sh
+py scripts/02b_xref.py                                   # once, after step 2
+py eval/run_retrieval.py --index data/index --mode semantic \
+    --expand-xref 0 --expand-xref 1                      # both arms, free
+py scripts/04_search.py --expand-xref 1 "..."
+```
+
+MRR moves only 0.709 → 0.717, and that is honest: § 10 arrives at rank 6, so
+it contributes 1/6. For this system recall is the metric that matters anyway —
+a section absent from the prompt cannot be cited at any rank.
+
+### What this does and does not settle
+
+Settled: cross-reference expansion is real, it is nearly free, and at equal
+prompt budget it beats spending the same slots on similarity. The two parsing
+traps are pinned by tests.
+
+Not settled, and not to be oversold: **this is one question**. q19 going from
+miss to hit on a 22-question set moves recall 0.909 → 0.955, and a single
+question is well inside the noise of a hand-built key — all the §9 caveats
+still apply, doubled, because the mechanism was built *after* looking at the
+two failures it addresses. The honest reading is that the mechanism is sound
+and the effect size is unmeasured. It stays off by default until real questions
+say otherwise.
+
+Still open, and now better understood:
+
+- **q16 is unreachable by this route.** § 18 is isolated; §11's candidate 2
+  (expand derogation headings at embed time) is the only listed candidate that
+  could touch it, and it would have to work from the *title*
+  (*Nichtanwendung des Gesetzes*) rather than any edge.
+- **The confident-failure mode is unchanged for q16.** Asked about the
+  Chefarzt, retrieval still returns the working-time limits he is exempt from,
+  and the answer from that prompt is still fluent, correctly cited and wrong.
+  Expansion narrowed this failure; it did not remove it.
+- **Depth is 1 on purpose.** Two hops from ArbZG § 3 reaches most of the
+  statute, and nothing here is transitive. Untested whether depth 2 on
+  derogation edges only would be safe.

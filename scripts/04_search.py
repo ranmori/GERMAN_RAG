@@ -64,6 +64,7 @@ from pathlib import Path        # OS-independent paths
 ROOT = Path(__file__).resolve().parent.parent   # project root, two levels up
 CHUNKS = ROOT / "data" / "chunks.jsonl"         # step 2's output: the § records
 INDEX_DIR = ROOT / "data" / "index"             # default index built by step 3
+XREFS = ROOT / "data" / "xrefs.json"            # step 2b's citation graph
 
 # Below this top1-top2 cosine gap, the top hit is not meaningfully ahead of
 # the runner-up. This is NOT a relevance threshold (see point 4 above) -- it
@@ -203,6 +204,134 @@ def search_semantic(index: dict, question: str, k: int) -> list[dict]:
     return [{"row": int(i), "score": float(sims[i])} for i in top]
 
 
+def score_all(index: dict, question: str) -> list[float]:
+    """Cosine of the question against every chunk, in row order.
+
+    search_semantic already computes this and throws away everything below k.
+    Expansion needs the discarded tail -- the whole point is to reach a § that
+    similarity ranked 32nd -- so this returns the full vector. It costs nothing
+    extra: the matmul over 82x768 floats is the same one either way.
+    """
+    vectors = load_vectors(index)
+    q = embed_query(index, question)
+    return [float(s) for s in (vectors @ q)]
+
+
+# --------------------------------------------------------------------------
+# cross-reference expansion
+# --------------------------------------------------------------------------
+# WHY. notes.md §12: derogation sections are phrased as departures from
+# another § ("abweichend von § 9 ... in Bäckereien") and never restate their
+# own subject, so there is nothing topical to embed. The § they override is a
+# near-perfect match for the question and crowds them out. For q19 the gold
+# § 10 sits at rank 32 with cosine 0.753 against a top hit of 0.778 -- far
+# below any k worth paying for, and inside a score band too narrow to
+# threshold. Similarity cannot reach it; the citation graph can.
+#
+# THE DESIGN DECISION THAT MATTERS: expansion APPENDS, it does not reallocate.
+# Three questions (q20, q21, q22) have their gold section at rank exactly 5, so
+# spending top-k slots on neighbours would buy q19 and lose those three. The
+# expanded §§ are therefore extra, and the semantic top-k arrives untouched.
+# The cost is prompt size, not recall -- which is the trade a reader can
+# actually judge.
+
+def load_xrefs(path: Path = XREFS) -> dict:
+    """Load step 2b's graph. Missing file is an error, not a silent no-op:
+    asking for expansion and getting none would look like the idea failed."""
+    if not path.exists():
+        raise SystemExit(f"missing {path}\n  run: py scripts/02b_xref.py")
+    with path.open(encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def xref_neighbours(graph: dict, chunk_id: str) -> set[str]:
+    """Depth-1 neighbours in both directions.
+
+    `cited_by` is the direction that reaches a derogation from the § it
+    departs from (§ 9 -> § 10). `cites` is the one that reaches a definition
+    from the § leaning on it. Both are one hop; nothing here is transitive,
+    because two hops from ArbZG § 3 covers most of the statute.
+    """
+    return set(graph.get("cites", {}).get(chunk_id, ())) | \
+        set(graph.get("cited_by", {}).get(chunk_id, ()))
+
+
+def edge_kinds_between(graph: dict, a: str, b: str) -> set[str]:
+    """The kinds of every edge joining a and b, in either direction."""
+    ek = graph.get("edge_kind", {})
+    kinds = set()
+    if b in ek.get(a, {}):
+        kinds.add(ek[a][b])
+    if a in ek.get(b, {}):
+        kinds.add(ek[b][a])
+    return kinds
+
+
+def expand_xref_hits(index: dict, question: str, hits: list[dict], graph: dict,
+                     limit: int) -> list[dict]:
+    """Append up to `limit` cross-referenced §§ to `hits`, best cosine first.
+
+    The appended records carry `via` (which retrieved § pulled them in) and a
+    rank continuing the primary run, so step 5's prompt and the eval can both
+    tell a graph hit from a similarity hit.
+    """
+    if limit <= 0 or not hits:
+        return hits
+
+    present = {h["id"] for h in hits}
+    derogated_by = graph.get("derogated_by", {})
+
+    # Candidate set: every neighbour of every primary hit not already in the
+    # run, tagged with which hit reached it, by what kind of edge, and from
+    # how far up the primary run.
+    #
+    # ORDERING IS NOT BY COSINE, and that is the whole point. Ranking
+    # candidates by similarity reproduced the original failure: for q19 the
+    # slots went to § 14, § 11 and § 22 while the gold § 10 stayed out at
+    # 0.753. Derogations are precisely the sections similarity cannot see, so
+    # they are promoted ahead of plain references, and cosine is demoted to a
+    # tie-break inside each tier.
+    candidates: dict[str, dict] = {}
+    for h in hits:
+        for nb in xref_neighbours(graph, h["id"]):
+            if nb in present:
+                continue
+            kinds = edge_kinds_between(graph, h["id"], nb)
+            # A penalty-only edge is dropped: ArbZG § 22 lists nearly every §
+            # under "entgegen", so it neighbours everything, and a
+            # Bussgeldvorschrift is almost never the answer to a question
+            # about what the law permits.
+            if kinds and kinds <= {"penalty"}:
+                continue
+            # tier 0: nb departs from a retrieved § -- the case this exists for
+            tier = 0 if nb in derogated_by.get(h["id"], ()) else 1
+            prev = candidates.get(nb)
+            if prev is None or (tier, h["rank"]) < (prev["tier"], prev["via_rank"]):
+                candidates[nb] = {"tier": tier, "via": h["id"],
+                                  "via_rank": h["rank"],
+                                  "kind": "derogation" if tier == 0
+                                          else "reference"}
+    if not candidates:
+        return hits
+
+    sims = score_all(index, question)
+    rows = {c["id"]: i for i, c in enumerate(index["chunks"])}
+    ranked = sorted(candidates,
+                    key=lambda cid: (candidates[cid]["tier"], -sims[rows[cid]]))
+
+    out = list(hits)
+    for cid in ranked[:limit]:
+        meta = candidates[cid]
+        rec = dict(index["chunks"][rows[cid]])
+        rec["score"] = sims[rows[cid]]
+        rec["rank"] = len(out) + 1          # continues the primary numbering
+        rec["mode"] = f"{hits[0]['mode']}+xref"
+        rec["via"] = meta["via"]            # the retrieved § that reached it
+        rec["via_kind"] = meta["kind"]      # derogation or plain reference
+        out.append(rec)
+    return out
+
+
 # --------------------------------------------------------------------------
 # BM25 keyword baseline
 # --------------------------------------------------------------------------
@@ -317,11 +446,16 @@ def fuse_rrf(runs: list[list[dict]], k: int, rrf_k: int = 60) -> list[dict]:
 # --------------------------------------------------------------------------
 
 def search(index: dict, question: str, k: int = 5, mode: str = "semantic",
-           bm: dict | None = None) -> list[dict]:
+           bm: dict | None = None, expand_xref: int = 0,
+           graph: dict | None = None) -> list[dict]:
     """Return the k best chunks for `question`, best first.
 
     Each hit is the chunk record plus `score`, `rank` and `mode`. No filtering
     by score happens anywhere in here -- see the module docstring, point 4.
+
+    `expand_xref` appends up to that many cross-referenced §§ AFTER the k
+    primary hits, so the result can be longer than k. The primary run is never
+    displaced; see the expansion section above for why that matters.
     """
     if mode == "semantic":
         raw = search_semantic(index, question, k)                 # vectors only
@@ -348,6 +482,12 @@ def search(index: dict, question: str, k: int = 5, mode: str = "semantic",
         if "parts" in h:                         # hybrid only: the per-method ranks behind the fused score
             rec["parts"] = h["parts"]
         hits.append(rec)
+
+    if expand_xref:
+        # `graph or load_xrefs()` reuses a caller-held graph (the eval sweeps
+        # 22 questions and should not re-read the file 22 times).
+        hits = expand_xref_hits(index, question, hits,
+                                graph or load_xrefs(), expand_xref)
     return hits
 
 
@@ -360,8 +500,12 @@ def format_hits(hits: list[dict], question: str, *, chars: int = 240,
     lines = [f'"{question}"  ({hits[0]["mode"]})', ""]   # header: the question and the mode, then a blank line
     for h in hits:
         # Rank, score in a fixed-width column so the numbers line up, then the citation.
+        # `via` marks a hit the citation graph pulled in rather than
+        # similarity, so a reader never mistakes it for a top-k match.
+        tag = (f'  <- {h.get("via_kind", "xref")} from {h["via"]}'
+               if h.get("via") else "")
         lines.append(f'{h["rank"]}. {h["score"]:7.4f}  {h["law"]} {h["section"]}'
-                     f'  {h["title"]}')
+                     f'  {h["title"]}{tag}')
         if show_text:
             body = " ".join(h["text"].split())   # collapse all whitespace, so the § fits on one line
             if len(body) > chars:                # too long: cut it
@@ -395,6 +539,9 @@ def main() -> int:
                     help="machine-readable hits, for step 5 / eval")    # store_true = a flag, no value
     ap.add_argument("--allow-stale", action="store_true",
                     help="search even if chunks.jsonl no longer matches the index")
+    ap.add_argument("--expand-xref", type=int, default=0, metavar="N",
+                    help="append up to N cross-referenced § after the top-k "
+                         "(needs data/xrefs.json from step 2b)")
     args = ap.parse_args()
 
     # strict is the inverse of the escape hatch: --allow-stale downgrades the
@@ -403,6 +550,8 @@ def main() -> int:
     meta = index["meta"]                         # model name, prefixes, counts
     # Only build the keyword statistics when a mode actually needs them.
     bm = build_bm25(index) if args.mode in ("bm25", "hybrid") else None
+    # Load the citation graph once, not once per question.
+    graph = load_xrefs() if args.expand_xref else None
 
     if not args.json:                            # the banner would corrupt machine-readable output
         print(f"{meta['count']} § indexed  fields={meta['fields']}  "
@@ -416,7 +565,8 @@ def main() -> int:
 
     if questions:                                # one-shot mode
         for q in questions:
-            hits = search(index, q, k=args.k, mode=args.mode, bm=bm)
+            hits = search(index, q, k=args.k, mode=args.mode, bm=bm,
+                          expand_xref=args.expand_xref, graph=graph)
             if args.json:
                 print(json.dumps({"question": q, "mode": args.mode,
                                   "index": str(args.index),   # str() because Path is not JSON-serialisable
@@ -441,7 +591,8 @@ def main() -> int:
         print()
         # The model and (for bm25/hybrid) the term statistics are already in
         # memory here, so each extra question costs milliseconds.
-        print(format_hits(search(index, q, k=args.k, mode=args.mode, bm=bm), q,
+        print(format_hits(search(index, q, k=args.k, mode=args.mode, bm=bm,
+                                 expand_xref=args.expand_xref, graph=graph), q,
                           chars=args.chars, show_text=args.chars > 0))
         print()
     return 0

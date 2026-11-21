@@ -41,18 +41,20 @@ English is used only to understand it and to write tests.
 INGEST (offline, once per law change)
   gesetze-im-internet.de --[01]--> raw XML
                          --[02]--> chunks.jsonl   (one record per §)
+                        --[02b]--> xrefs.json     (citation graph)
                          --[03]--> vector index
 
 QUERY (per question)
-  question --[04]--> top-5 §§ --[05]--> English answer + "ArbZG § 3"
+  question --[04]--> top-5 §§ (+1 via xrefs) --[05]--> answer + "ArbZG § 3"
 ```
 
 | # | Step | Status | Script |
 |---|---|---|---|
 | 1 | Download law XML | ✅ | `scripts/01_fetch.py` |
 | 2 | Parse to one record per § | ✅ | `scripts/02_parse.py` |
+| 2b | Build the § citation graph | ✅ | `scripts/02b_xref.py` |
 | 3 | Embed + build index | ✅ | `scripts/03_embed.py` |
-| 4 | Retrieve top-k | ✅ | `scripts/04_search.py` |
+| 4 | Retrieve top-k (+ xref expansion) | ✅ | `scripts/04_search.py` |
 | 5 | Answer with citations | 🟡 written, never run live | `scripts/05_answer.py` |
 | 6 | Evaluate | 🟡 retrieval graded; answers blocked | `eval/` |
 
@@ -67,8 +69,10 @@ pip install requests lxml numpy sentence-transformers
 
 py scripts/01_fetch.py                  # download the XML
 py scripts/02_parse.py                  # -> data/chunks.jsonl
+py scripts/02b_xref.py                  # -> data/xrefs.json (no model needed)
 py scripts/03_embed.py                  # -> data/index/ (~500 MB model on first run)
 py scripts/04_search.py "Wie lange Pause bei acht Stunden?"
+py scripts/04_search.py --expand-xref 1 "..."   # + cross-referenced §§
 py scripts/05_answer.py --dry-run "..." # show the prompt without spending anything
 ```
 
@@ -85,20 +89,26 @@ retrieved, no prompt can recover it — so retrieval is graded first.
 ```sh
 py eval/run_retrieval.py                # free, no key
 py eval/run_retrieval.py --per-question # gold rank for every question
+py eval/run_retrieval.py --expand-xref 0 --expand-xref 1   # both arms
 py eval/test_grading.py                 # 10 unit tests, no key
+py eval/test_xref.py                    # 29 graph checks, no key, no model
 py eval/grade_answers.py                # needs a key
 ```
 
 `eval/questions.jsonl` is a hand-built answer key: 25 questions, each with the
 § that must be retrieved, verified by reading the German text.
 
-Best config (`data/index`, `--mode semantic`), k=5, 22 questions with gold:
+Best config (`data/index`, `--mode semantic`), 22 questions with gold:
 
-| metric | easy tier | all 22 |
-|---|---:|---:|
-| hit@1 | 0.67 | 0.59 |
-| recall@5 | 1.00 | **0.91** |
-| MRR | 0.833 | 0.709 |
+| metric | easy tier | all 22 | all 22, `--expand-xref 1` |
+|---|---:|---:|---:|
+| hit@1 | 0.67 | 0.59 | 0.59 |
+| recall | 1.00 | 0.91 | **0.955** |
+| MRR | 0.833 | 0.709 | 0.717 |
+
+The control for that last column is the point: plain **k=8 scores 0.91**, the
+same as k=5. Three more similarity slots buy nothing; one slot spent on the
+citation graph buys a question. See notes.md §12.
 
 The two tiers matter. The first 13 questions scored **recall@5 = 1.00** — a
 saturated metric measures nothing, and the cause was that questions written
@@ -117,6 +127,15 @@ ceiling and found two real bugs.
   German MRR 1.000 vs English 0.714 looked damning. Across all 22: 0.740 vs
   0.683. The German questions were paraphrases of the statute. The embedding
   model was never the bottleneck — question style was.
+- **Cross-reference expansion works, and ranking it by cosine does not.**
+  Letting the citation graph choose *membership* while similarity chose
+  *order* reproduced the original failure exactly — the graph surfaced
+  ArbZG § 10 and cosine then dropped it at 0.753 behind three less relevant
+  sections. German statute marks the relationship in words (`abweichend von`
+  = derogation, 24x; `entgegen` = penalty listing, 33x), so edge *kind* became
+  the ordering signal and penalty edges were excluded. ArbZG § 22
+  (*Bußgeldvorschriften*) cites nearly every section under `entgegen`, which
+  made it a neighbour of everything.
 - **Derogation sections are unreachable, and the system fails *confidently*.**
   ArbZG § 10 (*"Abweichend von § 9 dürfen Arbeitnehmer ... in Bäckereien ..."*)
   and § 18 (*"Dieses Gesetz ist nicht anzuwenden auf ..."*) never restate their
@@ -125,7 +144,11 @@ ceiling and found two real bugs.
   Sunday morning, retrieval returns § 9 (Sunday work is prohibited) and the
   exemption is absent, so the honest answer from that prompt is fluent,
   correctly cited, and **wrong**. No confidence score catches it: see
-  `notes.md` §6 on why E5 cosines cannot be thresholded.
+  `notes.md` §6 on why E5 cosines cannot be thresholded. Expansion
+  (step 2b) fixes the bakery case and **cannot** fix the Chefarzt one:
+  ArbZG § 18 is an *isolated node* — both of its § references point at other
+  statutes, so there is no edge to walk. A *Nichtanwendung* provision never
+  names the statute it disapplies. 16 of 82 sections are isolated this way.
 
 ## Known limitations
 
@@ -136,6 +159,11 @@ ceiling and found two real bugs.
   number here is an **upper bound**.
 - **Step 5 has never been run against the API.** Prompt assembly is verified
   via `--dry-run`; the request itself is unexercised.
+- **Cross-reference expansion is off by default.** It is a real mechanism with
+  an unmeasured effect size: the gain is one question out of 22, and the
+  mechanism was built after looking at the two failures it addresses, so it is
+  fitted to them in exactly the way notes.md §9 warns about. Pass
+  `--expand-xref 1` to turn it on.
 - Five statutes only. Notice periods (§ 622 BGB), dismissal protection
   (KSchG), parental leave (BEEG) and maternity protection (MuSchG) are **not**
   indexed — the eval includes negative cases that check the system admits this

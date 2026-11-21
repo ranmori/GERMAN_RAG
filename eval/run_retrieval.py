@@ -86,12 +86,27 @@ def grade_one(hits: list[dict], gold: set[str], k: int) -> dict:
 
 
 def run_config(search, index_dir: Path, mode: str, questions: list[dict],
-               k: int, allow_stale: bool) -> dict:
-    """Evaluate one (index, mode) pair over every question that has gold ids."""
+               k: int, allow_stale: bool, expand: int = 0) -> dict:
+    """Evaluate one (index, mode) pair over every question that has gold ids.
+
+    `expand` is step 4's --expand-xref: it APPENDS that many cross-referenced
+    §§ after the primary k, so a config returns k+expand sections. Grading
+    therefore cuts at k+expand, not k -- otherwise the appended §§ would be
+    retrieved and then thrown away before scoring, and expansion would measure
+    as a flat no-op.
+
+    Reading the comparison: `k=5 +3xref` and plain `k=8` hand the answer step
+    the same number of sections, so they are the pair worth comparing. Against
+    plain k=5 the expanded config is spending prompt budget, and the table
+    cannot tell you whether that budget was better spent on xrefs or on two
+    more similarity hits. Run both.
+    """
     index = search.load_index(index_dir, strict=not allow_stale)
     # Keyword statistics are expensive to build and mode-dependent, so build
     # them once per config rather than once per question.
     bm = search.build_bm25(index) if mode in ("bm25", "hybrid") else None
+    # One graph load per config, not one per question.
+    graph = search.load_xrefs() if expand else None
 
     rows = []
     for q in questions:
@@ -101,8 +116,13 @@ def run_config(search, index_dir: Path, mode: str, questions: list[dict],
             # retrieve, so retrieval cannot be right or wrong about it. It is
             # still graded, by grade_answers.py, on the sufficient boolean.
             continue
-        hits = search.search(index, q["question"], k=k, mode=mode, bm=bm)
-        row = grade_one(hits, gold, k)
+        hits = search.search(index, q["question"], k=k, mode=mode, bm=bm,
+                             expand_xref=expand, graph=graph)
+        row = grade_one(hits, gold, k + expand)
+        # Which gold hits arrived via the graph rather than similarity: the
+        # one number that says whether expansion did any work here.
+        row["gold_via_xref"] = sorted(
+            h["id"] for h in hits if h["id"] in gold and h.get("via"))
         row.update(qid=q["qid"], lang=q["lang"], gold=sorted(gold),
                    question=q["question"], answerable=q["answerable"],
                    provenance=q.get("provenance", "unknown"))
@@ -113,7 +133,10 @@ def run_config(search, index_dir: Path, mode: str, questions: list[dict],
         "embed_fields": index["meta"].get("fields"),     # what this index actually embedded, from meta.json
         "mode": mode,
         "k": k,
+        "expand_xref": expand,
+        "slots": k + expand,
         "n": len(rows),
+        "gold_via_xref": sum(1 for r in rows if r["gold_via_xref"]),
         "hit1": _mean(r["hit1"] for r in rows),
         "recall": _mean(r["recall"] for r in rows),
         "mrr": _mean(r["rr"] for r in rows),
@@ -147,14 +170,21 @@ def _slice_summary(rows: list[dict]) -> dict:
 
 def format_table(results: list[dict]) -> str:
     """One row per config, best MRR first."""
-    head = (f"{'index':<12} {'fields':<6} {'mode':<9} {'n':>3} "
-            f"{'hit@1':>7} {'recall':>7} {'MRR':>7}   {'de MRR':>7} {'en MRR':>7}")
+    head = (f"{'index':<12} {'fields':<6} {'mode':<9} {'slots':>5} {'n':>3} "
+            f"{'hit@1':>7} {'recall':>7} {'MRR':>7}   {'de MRR':>7} {'en MRR':>7}"
+            f"  {'xref':>4}")
     lines = [head, "-" * len(head)]
     for r in sorted(results, key=lambda r: -r["mrr"]):
         de = r["by_lang"].get("de", {}).get("mrr", 0.0)
         en = r["by_lang"].get("en", {}).get("mrr", 0.0)
-        lines.append(f"{r['index']:<12} {str(r['embed_fields']):<6} {r['mode']:<9} {r['n']:>3} "
-                     f"{r['hit1']:>7.2f} {r['recall']:>7.2f} {r['mrr']:>7.3f}   {de:>7.3f} {en:>7.3f}")
+        # slots is k+expand: what step 5 actually receives. Two configs are
+        # only comparable at equal slots -- see run_config's docstring.
+        slots = (f"{r['k']}+{r['expand_xref']}" if r.get("expand_xref")
+                 else str(r["k"]))
+        lines.append(f"{r['index']:<12} {str(r['embed_fields']):<6} {r['mode']:<9} "
+                     f"{slots:>5} {r['n']:>3} "
+                     f"{r['hit1']:>7.2f} {r['recall']:>7.2f} {r['mrr']:>7.3f}   "
+                     f"{de:>7.3f} {en:>7.3f}  {r.get('gold_via_xref', 0):>4}")
     return "\n".join(lines)
 
 
@@ -170,7 +200,11 @@ def format_misses(results: list[dict], k: int) -> str:
         misses = [row for row in r["rows"] if not row["recall"]]
         if not misses:
             continue
-        out.append(f"\n{r['index']} / {r['mode']}: {len(misses)} question(s) with no gold in top {k}")
+        # Report the cutoff that was actually graded: with expansion on, the
+        # run is k+expand long, and saying "top 5" there would be a lie.
+        tag = f" +{r['expand_xref']}xref" if r.get("expand_xref") else ""
+        out.append(f"\n{r['index']} / {r['mode']}{tag}: {len(misses)} "
+                   f"question(s) with no gold in top {r.get('slots', k)}")
         for row in misses:
             out.append(f"  {row['qid']} [{row['lang']}] {row['question']}")
             out.append(f"      wanted {row['gold']}  got {row['retrieved']}")
@@ -204,6 +238,11 @@ def main() -> int:
     ap.add_argument("--json", action="store_true", help="dump full results as JSON")
     ap.add_argument("--allow-stale", action="store_true",
                     help="evaluate even if chunks.jsonl no longer matches the index")
+    ap.add_argument("--expand-xref", type=int, action="append", default=None,
+                    metavar="N",
+                    help="also evaluate with N cross-referenced § appended "
+                         "(repeatable: --expand-xref 0 --expand-xref 3 compares "
+                         "both in one run)")
     args = ap.parse_args()
 
     search = load_search()
@@ -211,6 +250,9 @@ def main() -> int:
     # single config's numbers in isolation say very little.
     index_dirs = args.index or [ROOT / "data" / "index", ROOT / "data" / "index-text"]
     modes = args.mode or ["semantic", "bm25", "hybrid"]
+    # Default off: expansion changes how many sections step 5 is handed, so it
+    # is opt-in rather than something the default sweep quietly turns on.
+    expands = args.expand_xref if args.expand_xref is not None else [0]
 
     questions = load_questions()
     graded = [q for q in questions if q["gold_ids"]]
@@ -233,8 +275,10 @@ def main() -> int:
             print(f"skipping {index_dir}: no meta.json", file=sys.stderr)
             continue
         for mode in modes:
-            results.append(run_config(search, index_dir, mode, questions, args.k,
-                                      args.allow_stale))
+            for expand in expands:
+                results.append(run_config(search, index_dir, mode, questions,
+                                          args.k, args.allow_stale,
+                                          expand=expand))
 
     if args.json:
         print(json.dumps({"k": args.k, "configs": results}, ensure_ascii=False, indent=2))

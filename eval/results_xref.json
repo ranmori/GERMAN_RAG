@@ -1,0 +1,1677 @@
+{
+  "k": 5,
+  "configs": [
+    {
+      "index": "index",
+      "embed_fields": "full",
+      "mode": "semantic",
+      "k": 5,
+      "expand_xref": 0,
+      "slots": 5,
+      "n": 22,
+      "gold_via_xref": 0,
+      "hit1": 0.5909090909090909,
+      "recall": 0.9090909090909091,
+      "mrr": 0.7090909090909091,
+      "by_lang": {
+        "de": {
+          "n": 10,
+          "hit1": 0.7,
+          "recall": 0.9,
+          "mrr": 0.74
+        },
+        "en": {
+          "n": 12,
+          "hit1": 0.5,
+          "recall": 0.9166666666666666,
+          "mrr": 0.6833333333333332
+        }
+      },
+      "by_provenance": {
+        "invented": {
+          "n": 12,
+          "hit1": 0.6666666666666666,
+          "recall": 1.0,
+          "mrr": 0.8333333333333334
+        },
+        "invented-hard": {
+          "n": 10,
+          "hit1": 0.5,
+          "recall": 0.8,
+          "mrr": 0.5599999999999999
+        }
+      },
+      "rows": [
+        {
+          "retrieved": [
+            "ArbZG_3",
+            "ArbZG_4",
+            "ArbZG_5",
+            "ArbZG_12",
+            "ArbZG_21a"
+          ],
+          "first_gold_rank": 2,
+          "hit1": false,
+          "recall": true,
+          "rr": 0.5,
+          "gold_via_xref": [],
+          "qid": "q01",
+          "lang": "en",
+          "gold": [
+            "ArbZG_4"
+          ],
+          "question": "How long a break do I get on an eight hour day?",
+          "answerable": true,
+          "provenance": "invented"
+        },
+        {
+          "retrieved": [
+            "ArbZG_4",
+            "ArbZG_5",
+            "ArbZG_3",
+            "ArbZG_9",
+            "ArbZG_14"
+          ],
+          "first_gold_rank": 1,
+          "hit1": true,
+          "recall": true,
+          "rr": 1.0,
+          "gold_via_xref": [],
+          "qid": "q02",
+          "lang": "de",
+          "gold": [
+            "ArbZG_4"
+          ],
+          "question": "Wie lange Pause bei acht Stunden Arbeit?",
+          "answerable": true,
+          "provenance": "invented"
+        },
+        {
+          "retrieved": [
+            "ArbZG_3",
+            "ArbZG_12",
+            "ArbZG_5",
+            "ArbZG_13",
+            "ArbZG_7"
+          ],
+          "first_gold_rank": 1,
+          "hit1": true,
+          "recall": true,
+          "rr": 1.0,
+          "gold_via_xref": [],
+          "qid": "q03",
+          "lang": "en",
+          "gold": [
+            "ArbZG_3"
+          ],
+          "question": "Can I have an employee work 11 hours in one day?",
+          "answerable": true,
+          "provenance": "invented"
+        },
+        {
+          "retrieved": [
+            "ArbZG_5",
+            "ArbZG_4",
+            "ArbZG_11",
+            "ArbZG_2",
+            "ArbZG_9"
+          ],
+          "first_gold_rank": 1,
+          "hit1": true,
+          "recall": true,
+          "rr": 1.0,
+          "gold_via_xref": [],
+          "qid": "q04",
+          "lang": "de",
+          "gold": [
+            "ArbZG_5"
+          ],
+          "question": "Wie viele Stunden Ruhezeit muss zwischen zwei Arbeitstagen liegen?",
+          "answerable": true,
+          "provenance": "invented"
+        },
+        {
+          "retrieved": [
+            "BUrlG_3",
+            "BUrlG_1",
+            "BUrlG_15a",
+            "BUrlG_16",
+            "BUrlG_5"
+          ],
+          "first_gold_rank": 1,
+          "hit1": true,
+          "recall": true,
+          "rr": 1.0,
+          "gold_via_xref": [],
+          "qid": "q05",
+          "lang": "en",
+          "gold": [
+            "BUrlG_3"
+          ],
+          "question": "How many vacation days per year is the legal minimum?",
+          "answerable": true,
+          "provenance": "invented"
+        },
+        {
+          "retrieved": [
+            "BUrlG_7",
+            "BUrlG_11",
+            "BUrlG_5",
+            "BUrlG_3",
+            "BUrlG_4"
+          ],
+          "first_gold_rank": 1,
+          "hit1": true,
+          "recall": true,
+          "rr": 1.0,
+          "gold_via_xref": [],
+          "qid": "q06",
+          "lang": "de",
+          "gold": [
+            "BUrlG_7"
+          ],
+          "question": "Wann verfaellt mein Resturlaub?",
+          "answerable": true,
+          "provenance": "invented"
+        },
+        {
+          "retrieved": [
+            "EntgFG_13",
+            "EntgFG_3",
+            "EntgFG_4a",
+            "EntgFG_2",
+            "EntgFG_12"
+          ],
+          "first_gold_rank": 2,
+          "hit1": false,
+          "recall": true,
+          "rr": 0.5,
+          "gold_via_xref": [],
+          "qid": "q07",
+          "lang": "en",
+          "gold": [
+            "EntgFG_3"
+          ],
+          "question": "How long do I keep getting paid when I am off sick?",
+          "answerable": true,
+          "provenance": "invented"
+        },
+        {
+          "retrieved": [
+            "EntgFG_5",
+            "BUrlG_9",
+            "EntgFG_3",
+            "EntgFG_13",
+            "EntgFG_9"
+          ],
+          "first_gold_rank": 1,
+          "hit1": true,
+          "recall": true,
+          "rr": 1.0,
+          "gold_via_xref": [],
+          "qid": "q08",
+          "lang": "de",
+          "gold": [
+            "EntgFG_5"
+          ],
+          "question": "Ab wann brauche ich eine Krankmeldung vom Arzt?",
+          "answerable": true,
+          "provenance": "invented"
+        },
+        {
+          "retrieved": [
+            "MiLoG_23",
+            "MiLoG_1",
+            "MiLoG_9",
+            "MiLoG_20",
+            "MiLoG_17"
+          ],
+          "first_gold_rank": 2,
+          "hit1": false,
+          "recall": true,
+          "rr": 0.5,
+          "gold_via_xref": [],
+          "qid": "q09",
+          "lang": "en",
+          "gold": [
+            "MiLoG_1"
+          ],
+          "question": "What is the minimum wage per hour in 2025?",
+          "answerable": false,
+          "provenance": "invented"
+        },
+        {
+          "retrieved": [
+            "EStG_3b",
+            "ArbZG_6",
+            "EntgFG_10",
+            "BUrlG_12",
+            "ArbZG_2"
+          ],
+          "first_gold_rank": 1,
+          "hit1": true,
+          "recall": true,
+          "rr": 1.0,
+          "gold_via_xref": [],
+          "qid": "q10",
+          "lang": "de",
+          "gold": [
+            "EStG_3b"
+          ],
+          "question": "Sind Zuschlaege fuer Nachtarbeit steuerfrei?",
+          "answerable": true,
+          "provenance": "invented"
+        },
+        {
+          "retrieved": [
+            "ArbZG_11",
+            "ArbZG_12",
+            "BUrlG_3",
+            "EStG_3b",
+            "ArbZG_21a"
+          ],
+          "first_gold_rank": 1,
+          "hit1": true,
+          "recall": true,
+          "rr": 1.0,
+          "gold_via_xref": [],
+          "qid": "q11",
+          "lang": "en",
+          "gold": [
+            "ArbZG_11"
+          ],
+          "question": "How many Sundays a year must stay work-free?",
+          "answerable": true,
+          "provenance": "invented"
+        },
+        {
+          "retrieved": [
+            "ArbZG_16",
+            "MiLoG_17",
+            "MiLoG_2",
+            "MiLoG_20",
+            "ArbZG_3"
+          ],
+          "first_gold_rank": 2,
+          "hit1": false,
+          "recall": true,
+          "rr": 0.5,
+          "gold_via_xref": [],
+          "qid": "q12",
+          "lang": "en",
+          "gold": [
+            "MiLoG_17"
+          ],
+          "question": "Do I have to record working hours for minimum wage employees?",
+          "answerable": true,
+          "provenance": "invented"
+        },
+        {
+          "retrieved": [
+            "BUrlG_9",
+            "ArbZG_14",
+            "EntgFG_3",
+            "EntgFG_5",
+            "BUrlG_3"
+          ],
+          "first_gold_rank": 1,
+          "hit1": true,
+          "recall": true,
+          "rr": 1.0,
+          "gold_via_xref": [],
+          "qid": "q14",
+          "lang": "de",
+          "gold": [
+            "BUrlG_9"
+          ],
+          "question": "Ich war in meinen zwei Wochen Sommerferien drei Tage mit Grippe flach und habe Papiere vom Arzt. Sind die Tage jetzt einfach weg?",
+          "answerable": true,
+          "provenance": "invented-hard"
+        },
+        {
+          "retrieved": [
+            "ArbZG_2",
+            "EStG_3b",
+            "ArbZG_21a",
+            "ArbZG_10",
+            "ArbZG_6"
+          ],
+          "first_gold_rank": 1,
+          "hit1": true,
+          "recall": true,
+          "rr": 1.0,
+          "gold_via_xref": [],
+          "qid": "q15",
+          "lang": "en",
+          "gold": [
+            "ArbZG_2"
+          ],
+          "question": "We have a small bakery and one guy starts at 4 in the morning and finishes at noon. Does that officially count as night work?",
+          "answerable": true,
+          "provenance": "invented-hard"
+        },
+        {
+          "retrieved": [
+            "ArbZG_14",
+            "ArbZG_5",
+            "EntgFG_3",
+            "ArbZG_7",
+            "EntgFG_9"
+          ],
+          "first_gold_rank": null,
+          "hit1": false,
+          "recall": false,
+          "rr": 0.0,
+          "gold_via_xref": [],
+          "qid": "q16",
+          "lang": "de",
+          "gold": [
+            "ArbZG_18"
+          ],
+          "question": "Unser Chefarzt haengt regelmaessig 14 Stunden am Stueck in der Klinik. Muessen wir als Verwaltung da eingreifen?",
+          "answerable": true,
+          "provenance": "invented-hard"
+        },
+        {
+          "retrieved": [
+            "BUrlG_4",
+            "BUrlG_7",
+            "BUrlG_6",
+            "BUrlG_1",
+            "BUrlG_8"
+          ],
+          "first_gold_rank": 1,
+          "hit1": true,
+          "recall": true,
+          "rr": 1.0,
+          "gold_via_xref": [],
+          "qid": "q17",
+          "lang": "en",
+          "gold": [
+            "BUrlG_4"
+          ],
+          "question": "I started this job in March and want to take a week off in May. My boss says I have not built anything up yet and get nothing until next year. Is that right?",
+          "answerable": true,
+          "provenance": "invented-hard"
+        },
+        {
+          "retrieved": [
+            "EntgFG_2",
+            "EntgFG_11",
+            "BUrlG_12",
+            "MiLoG_2",
+            "EntgFG_12"
+          ],
+          "first_gold_rank": 1,
+          "hit1": true,
+          "recall": true,
+          "rr": 1.0,
+          "gold_via_xref": [],
+          "qid": "q18",
+          "lang": "de",
+          "gold": [
+            "EntgFG_2"
+          ],
+          "question": "Der 1. Mai fiel bei uns auf einen Donnerstag, die Halle stand still und keiner war da. Muss ich den Leuten den Tag trotzdem auszahlen?",
+          "answerable": true,
+          "provenance": "invented-hard"
+        },
+        {
+          "retrieved": [
+            "EntgFG_12",
+            "ArbZG_9",
+            "EStG_3b",
+            "ArbZG_13",
+            "EntgFG_2"
+          ],
+          "first_gold_rank": null,
+          "hit1": false,
+          "recall": false,
+          "rr": 0.0,
+          "gold_via_xref": [],
+          "qid": "q19",
+          "lang": "en",
+          "gold": [
+            "ArbZG_10"
+          ],
+          "question": "I run a bakery with four people. Can one of them come in on Sunday morning for a couple of hours so the rolls are on the shelf, and what do I owe her for it?",
+          "answerable": true,
+          "provenance": "invented-hard"
+        },
+        {
+          "retrieved": [
+            "MiLoG_2",
+            "EntgFG_2",
+            "EntgFG_4",
+            "ArbZG_3",
+            "BUrlG_11"
+          ],
+          "first_gold_rank": 5,
+          "hit1": false,
+          "recall": true,
+          "rr": 0.2,
+          "gold_via_xref": [],
+          "qid": "q20",
+          "lang": "de",
+          "gold": [
+            "BUrlG_11"
+          ],
+          "question": "Ich habe in den letzten Monaten viel laenger gearbeitet als im Vertrag steht. Wird mein Gehalt fuer die freien Wochen deshalb hoeher?",
+          "answerable": true,
+          "provenance": "invented-hard"
+        },
+        {
+          "retrieved": [
+            "EntgFG_12",
+            "EntgFG_3",
+            "EntgFG_13",
+            "EntgFG_5",
+            "EntgFG_7"
+          ],
+          "first_gold_rank": 5,
+          "hit1": false,
+          "recall": true,
+          "rr": 0.2,
+          "gold_via_xref": [],
+          "qid": "q21",
+          "lang": "en",
+          "gold": [
+            "EntgFG_7"
+          ],
+          "question": "One of my people has been off for over a week and still has not handed in anything from the doctor, even after I asked twice. Am I allowed to stop the money until he does?",
+          "answerable": true,
+          "provenance": "invented-hard"
+        },
+        {
+          "retrieved": [
+            "MiLoG_13",
+            "ArbZG_6",
+            "BUrlG_8",
+            "EntgFG_12",
+            "MiLoG_22"
+          ],
+          "first_gold_rank": 5,
+          "hit1": false,
+          "recall": true,
+          "rr": 0.2,
+          "gold_via_xref": [],
+          "qid": "q22",
+          "lang": "de",
+          "gold": [
+            "MiLoG_22"
+          ],
+          "question": "Ein Student schnuppert bei uns sechs Wochen in den Semesterferien rein, freiwillig, einfach um den Beruf mal zu sehen. Muessen wir ihm die 12 Euro die Stunde zahlen?",
+          "answerable": true,
+          "provenance": "invented-hard"
+        },
+        {
+          "retrieved": [
+            "MiLoG_2",
+            "EStG_3b",
+            "EntgFG_5",
+            "ArbZG_21a",
+            "ArbZG_22"
+          ],
+          "first_gold_rank": 1,
+          "hit1": true,
+          "recall": true,
+          "rr": 1.0,
+          "gold_via_xref": [],
+          "qid": "q23",
+          "lang": "en",
+          "gold": [
+            "MiLoG_2"
+          ],
+          "question": "We tally up the hours at the end of the month but the transfer sometimes only goes out weeks later. How late am I actually allowed to be with the money?",
+          "answerable": true,
+          "provenance": "invented-hard"
+        }
+      ]
+    },
+    {
+      "index": "index",
+      "embed_fields": "full",
+      "mode": "semantic",
+      "k": 5,
+      "expand_xref": 1,
+      "slots": 6,
+      "n": 22,
+      "gold_via_xref": 1,
+      "hit1": 0.5909090909090909,
+      "recall": 0.9545454545454546,
+      "mrr": 0.7166666666666667,
+      "by_lang": {
+        "de": {
+          "n": 10,
+          "hit1": 0.7,
+          "recall": 0.9,
+          "mrr": 0.74
+        },
+        "en": {
+          "n": 12,
+          "hit1": 0.5,
+          "recall": 1.0,
+          "mrr": 0.6972222222222223
+        }
+      },
+      "by_provenance": {
+        "invented": {
+          "n": 12,
+          "hit1": 0.6666666666666666,
+          "recall": 1.0,
+          "mrr": 0.8333333333333334
+        },
+        "invented-hard": {
+          "n": 10,
+          "hit1": 0.5,
+          "recall": 0.9,
+          "mrr": 0.5766666666666667
+        }
+      },
+      "rows": [
+        {
+          "retrieved": [
+            "ArbZG_3",
+            "ArbZG_4",
+            "ArbZG_5",
+            "ArbZG_12",
+            "ArbZG_21a",
+            "ArbZG_7"
+          ],
+          "first_gold_rank": 2,
+          "hit1": false,
+          "recall": true,
+          "rr": 0.5,
+          "gold_via_xref": [],
+          "qid": "q01",
+          "lang": "en",
+          "gold": [
+            "ArbZG_4"
+          ],
+          "question": "How long a break do I get on an eight hour day?",
+          "answerable": true,
+          "provenance": "invented"
+        },
+        {
+          "retrieved": [
+            "ArbZG_4",
+            "ArbZG_5",
+            "ArbZG_3",
+            "ArbZG_9",
+            "ArbZG_14",
+            "ArbZG_7"
+          ],
+          "first_gold_rank": 1,
+          "hit1": true,
+          "recall": true,
+          "rr": 1.0,
+          "gold_via_xref": [],
+          "qid": "q02",
+          "lang": "de",
+          "gold": [
+            "ArbZG_4"
+          ],
+          "question": "Wie lange Pause bei acht Stunden Arbeit?",
+          "answerable": true,
+          "provenance": "invented"
+        },
+        {
+          "retrieved": [
+            "ArbZG_3",
+            "ArbZG_12",
+            "ArbZG_5",
+            "ArbZG_13",
+            "ArbZG_7",
+            "ArbZG_6"
+          ],
+          "first_gold_rank": 1,
+          "hit1": true,
+          "recall": true,
+          "rr": 1.0,
+          "gold_via_xref": [],
+          "qid": "q03",
+          "lang": "en",
+          "gold": [
+            "ArbZG_3"
+          ],
+          "question": "Can I have an employee work 11 hours in one day?",
+          "answerable": true,
+          "provenance": "invented"
+        },
+        {
+          "retrieved": [
+            "ArbZG_5",
+            "ArbZG_4",
+            "ArbZG_11",
+            "ArbZG_2",
+            "ArbZG_9",
+            "ArbZG_12"
+          ],
+          "first_gold_rank": 1,
+          "hit1": true,
+          "recall": true,
+          "rr": 1.0,
+          "gold_via_xref": [],
+          "qid": "q04",
+          "lang": "de",
+          "gold": [
+            "ArbZG_5"
+          ],
+          "question": "Wie viele Stunden Ruhezeit muss zwischen zwei Arbeitstagen liegen?",
+          "answerable": true,
+          "provenance": "invented"
+        },
+        {
+          "retrieved": [
+            "BUrlG_3",
+            "BUrlG_1",
+            "BUrlG_15a",
+            "BUrlG_16",
+            "BUrlG_5",
+            "BUrlG_7"
+          ],
+          "first_gold_rank": 1,
+          "hit1": true,
+          "recall": true,
+          "rr": 1.0,
+          "gold_via_xref": [],
+          "qid": "q05",
+          "lang": "en",
+          "gold": [
+            "BUrlG_3"
+          ],
+          "question": "How many vacation days per year is the legal minimum?",
+          "answerable": true,
+          "provenance": "invented"
+        },
+        {
+          "retrieved": [
+            "BUrlG_7",
+            "BUrlG_11",
+            "BUrlG_5",
+            "BUrlG_3",
+            "BUrlG_4",
+            "BUrlG_12"
+          ],
+          "first_gold_rank": 1,
+          "hit1": true,
+          "recall": true,
+          "rr": 1.0,
+          "gold_via_xref": [],
+          "qid": "q06",
+          "lang": "de",
+          "gold": [
+            "BUrlG_7"
+          ],
+          "question": "Wann verfaellt mein Resturlaub?",
+          "answerable": true,
+          "provenance": "invented"
+        },
+        {
+          "retrieved": [
+            "EntgFG_13",
+            "EntgFG_3",
+            "EntgFG_4a",
+            "EntgFG_2",
+            "EntgFG_12",
+            "EntgFG_11"
+          ],
+          "first_gold_rank": 2,
+          "hit1": false,
+          "recall": true,
+          "rr": 0.5,
+          "gold_via_xref": [],
+          "qid": "q07",
+          "lang": "en",
+          "gold": [
+            "EntgFG_3"
+          ],
+          "question": "How long do I keep getting paid when I am off sick?",
+          "answerable": true,
+          "provenance": "invented"
+        },
+        {
+          "retrieved": [
+            "EntgFG_5",
+            "BUrlG_9",
+            "EntgFG_3",
+            "EntgFG_13",
+            "EntgFG_9",
+            "EntgFG_7"
+          ],
+          "first_gold_rank": 1,
+          "hit1": true,
+          "recall": true,
+          "rr": 1.0,
+          "gold_via_xref": [],
+          "qid": "q08",
+          "lang": "de",
+          "gold": [
+            "EntgFG_5"
+          ],
+          "question": "Ab wann brauche ich eine Krankmeldung vom Arzt?",
+          "answerable": true,
+          "provenance": "invented"
+        },
+        {
+          "retrieved": [
+            "MiLoG_23",
+            "MiLoG_1",
+            "MiLoG_9",
+            "MiLoG_20",
+            "MiLoG_17",
+            "MiLoG_16"
+          ],
+          "first_gold_rank": 2,
+          "hit1": false,
+          "recall": true,
+          "rr": 0.5,
+          "gold_via_xref": [],
+          "qid": "q09",
+          "lang": "en",
+          "gold": [
+            "MiLoG_1"
+          ],
+          "question": "What is the minimum wage per hour in 2025?",
+          "answerable": false,
+          "provenance": "invented"
+        },
+        {
+          "retrieved": [
+            "EStG_3b",
+            "ArbZG_6",
+            "EntgFG_10",
+            "BUrlG_12",
+            "ArbZG_2",
+            "ArbZG_21a"
+          ],
+          "first_gold_rank": 1,
+          "hit1": true,
+          "recall": true,
+          "rr": 1.0,
+          "gold_via_xref": [],
+          "qid": "q10",
+          "lang": "de",
+          "gold": [
+            "EStG_3b"
+          ],
+          "question": "Sind Zuschlaege fuer Nachtarbeit steuerfrei?",
+          "answerable": true,
+          "provenance": "invented"
+        },
+        {
+          "retrieved": [
+            "ArbZG_11",
+            "ArbZG_12",
+            "BUrlG_3",
+            "EStG_3b",
+            "ArbZG_21a",
+            "ArbZG_9"
+          ],
+          "first_gold_rank": 1,
+          "hit1": true,
+          "recall": true,
+          "rr": 1.0,
+          "gold_via_xref": [],
+          "qid": "q11",
+          "lang": "en",
+          "gold": [
+            "ArbZG_11"
+          ],
+          "question": "How many Sundays a year must stay work-free?",
+          "answerable": true,
+          "provenance": "invented"
+        },
+        {
+          "retrieved": [
+            "ArbZG_16",
+            "MiLoG_17",
+            "MiLoG_2",
+            "MiLoG_20",
+            "ArbZG_3",
+            "ArbZG_6"
+          ],
+          "first_gold_rank": 2,
+          "hit1": false,
+          "recall": true,
+          "rr": 0.5,
+          "gold_via_xref": [],
+          "qid": "q12",
+          "lang": "en",
+          "gold": [
+            "MiLoG_17"
+          ],
+          "question": "Do I have to record working hours for minimum wage employees?",
+          "answerable": true,
+          "provenance": "invented"
+        },
+        {
+          "retrieved": [
+            "BUrlG_9",
+            "ArbZG_14",
+            "EntgFG_3",
+            "EntgFG_5",
+            "BUrlG_3",
+            "ArbZG_3"
+          ],
+          "first_gold_rank": 1,
+          "hit1": true,
+          "recall": true,
+          "rr": 1.0,
+          "gold_via_xref": [],
+          "qid": "q14",
+          "lang": "de",
+          "gold": [
+            "BUrlG_9"
+          ],
+          "question": "Ich war in meinen zwei Wochen Sommerferien drei Tage mit Grippe flach und habe Papiere vom Arzt. Sind die Tage jetzt einfach weg?",
+          "answerable": true,
+          "provenance": "invented-hard"
+        },
+        {
+          "retrieved": [
+            "ArbZG_2",
+            "EStG_3b",
+            "ArbZG_21a",
+            "ArbZG_10",
+            "ArbZG_6",
+            "ArbZG_7"
+          ],
+          "first_gold_rank": 1,
+          "hit1": true,
+          "recall": true,
+          "rr": 1.0,
+          "gold_via_xref": [],
+          "qid": "q15",
+          "lang": "en",
+          "gold": [
+            "ArbZG_2"
+          ],
+          "question": "We have a small bakery and one guy starts at 4 in the morning and finishes at noon. Does that officially count as night work?",
+          "answerable": true,
+          "provenance": "invented-hard"
+        },
+        {
+          "retrieved": [
+            "ArbZG_14",
+            "ArbZG_5",
+            "EntgFG_3",
+            "ArbZG_7",
+            "EntgFG_9",
+            "ArbZG_3"
+          ],
+          "first_gold_rank": null,
+          "hit1": false,
+          "recall": false,
+          "rr": 0.0,
+          "gold_via_xref": [],
+          "qid": "q16",
+          "lang": "de",
+          "gold": [
+            "ArbZG_18"
+          ],
+          "question": "Unser Chefarzt haengt regelmaessig 14 Stunden am Stueck in der Klinik. Muessen wir als Verwaltung da eingreifen?",
+          "answerable": true,
+          "provenance": "invented-hard"
+        },
+        {
+          "retrieved": [
+            "BUrlG_4",
+            "BUrlG_7",
+            "BUrlG_6",
+            "BUrlG_1",
+            "BUrlG_8",
+            "BUrlG_12"
+          ],
+          "first_gold_rank": 1,
+          "hit1": true,
+          "recall": true,
+          "rr": 1.0,
+          "gold_via_xref": [],
+          "qid": "q17",
+          "lang": "en",
+          "gold": [
+            "BUrlG_4"
+          ],
+          "question": "I started this job in March and want to take a week off in May. My boss says I have not built anything up yet and get nothing until next year. Is that right?",
+          "answerable": true,
+          "provenance": "invented-hard"
+        },
+        {
+          "retrieved": [
+            "EntgFG_2",
+            "EntgFG_11",
+            "BUrlG_12",
+            "MiLoG_2",
+            "EntgFG_12",
+            "EntgFG_1"
+          ],
+          "first_gold_rank": 1,
+          "hit1": true,
+          "recall": true,
+          "rr": 1.0,
+          "gold_via_xref": [],
+          "qid": "q18",
+          "lang": "de",
+          "gold": [
+            "EntgFG_2"
+          ],
+          "question": "Der 1. Mai fiel bei uns auf einen Donnerstag, die Halle stand still und keiner war da. Muss ich den Leuten den Tag trotzdem auszahlen?",
+          "answerable": true,
+          "provenance": "invented-hard"
+        },
+        {
+          "retrieved": [
+            "EntgFG_12",
+            "ArbZG_9",
+            "EStG_3b",
+            "ArbZG_13",
+            "EntgFG_2",
+            "ArbZG_10"
+          ],
+          "first_gold_rank": 6,
+          "hit1": false,
+          "recall": true,
+          "rr": 0.16666666666666666,
+          "gold_via_xref": [
+            "ArbZG_10"
+          ],
+          "qid": "q19",
+          "lang": "en",
+          "gold": [
+            "ArbZG_10"
+          ],
+          "question": "I run a bakery with four people. Can one of them come in on Sunday morning for a couple of hours so the rolls are on the shelf, and what do I owe her for it?",
+          "answerable": true,
+          "provenance": "invented-hard"
+        },
+        {
+          "retrieved": [
+            "MiLoG_2",
+            "EntgFG_2",
+            "EntgFG_4",
+            "ArbZG_3",
+            "BUrlG_11",
+            "ArbZG_6"
+          ],
+          "first_gold_rank": 5,
+          "hit1": false,
+          "recall": true,
+          "rr": 0.2,
+          "gold_via_xref": [],
+          "qid": "q20",
+          "lang": "de",
+          "gold": [
+            "BUrlG_11"
+          ],
+          "question": "Ich habe in den letzten Monaten viel laenger gearbeitet als im Vertrag steht. Wird mein Gehalt fuer die freien Wochen deshalb hoeher?",
+          "answerable": true,
+          "provenance": "invented-hard"
+        },
+        {
+          "retrieved": [
+            "EntgFG_12",
+            "EntgFG_3",
+            "EntgFG_13",
+            "EntgFG_5",
+            "EntgFG_7",
+            "EntgFG_8"
+          ],
+          "first_gold_rank": 5,
+          "hit1": false,
+          "recall": true,
+          "rr": 0.2,
+          "gold_via_xref": [],
+          "qid": "q21",
+          "lang": "en",
+          "gold": [
+            "EntgFG_7"
+          ],
+          "question": "One of my people has been off for over a week and still has not handed in anything from the doctor, even after I asked twice. Am I allowed to stop the money until he does?",
+          "answerable": true,
+          "provenance": "invented-hard"
+        },
+        {
+          "retrieved": [
+            "MiLoG_13",
+            "ArbZG_6",
+            "BUrlG_8",
+            "EntgFG_12",
+            "MiLoG_22",
+            "ArbZG_7"
+          ],
+          "first_gold_rank": 5,
+          "hit1": false,
+          "recall": true,
+          "rr": 0.2,
+          "gold_via_xref": [],
+          "qid": "q22",
+          "lang": "de",
+          "gold": [
+            "MiLoG_22"
+          ],
+          "question": "Ein Student schnuppert bei uns sechs Wochen in den Semesterferien rein, freiwillig, einfach um den Beruf mal zu sehen. Muessen wir ihm die 12 Euro die Stunde zahlen?",
+          "answerable": true,
+          "provenance": "invented-hard"
+        },
+        {
+          "retrieved": [
+            "MiLoG_2",
+            "EStG_3b",
+            "EntgFG_5",
+            "ArbZG_21a",
+            "ArbZG_22",
+            "ArbZG_3"
+          ],
+          "first_gold_rank": 1,
+          "hit1": true,
+          "recall": true,
+          "rr": 1.0,
+          "gold_via_xref": [],
+          "qid": "q23",
+          "lang": "en",
+          "gold": [
+            "MiLoG_2"
+          ],
+          "question": "We tally up the hours at the end of the month but the transfer sometimes only goes out weeks later. How late am I actually allowed to be with the money?",
+          "answerable": true,
+          "provenance": "invented-hard"
+        }
+      ]
+    },
+    {
+      "index": "index",
+      "embed_fields": "full",
+      "mode": "semantic",
+      "k": 5,
+      "expand_xref": 3,
+      "slots": 8,
+      "n": 22,
+      "gold_via_xref": 1,
+      "hit1": 0.5909090909090909,
+      "recall": 0.9545454545454546,
+      "mrr": 0.7166666666666667,
+      "by_lang": {
+        "de": {
+          "n": 10,
+          "hit1": 0.7,
+          "recall": 0.9,
+          "mrr": 0.74
+        },
+        "en": {
+          "n": 12,
+          "hit1": 0.5,
+          "recall": 1.0,
+          "mrr": 0.6972222222222223
+        }
+      },
+      "by_provenance": {
+        "invented": {
+          "n": 12,
+          "hit1": 0.6666666666666666,
+          "recall": 1.0,
+          "mrr": 0.8333333333333334
+        },
+        "invented-hard": {
+          "n": 10,
+          "hit1": 0.5,
+          "recall": 0.9,
+          "mrr": 0.5766666666666667
+        }
+      },
+      "rows": [
+        {
+          "retrieved": [
+            "ArbZG_3",
+            "ArbZG_4",
+            "ArbZG_5",
+            "ArbZG_12",
+            "ArbZG_21a",
+            "ArbZG_7",
+            "ArbZG_6",
+            "ArbZG_11"
+          ],
+          "first_gold_rank": 2,
+          "hit1": false,
+          "recall": true,
+          "rr": 0.5,
+          "gold_via_xref": [],
+          "qid": "q01",
+          "lang": "en",
+          "gold": [
+            "ArbZG_4"
+          ],
+          "question": "How long a break do I get on an eight hour day?",
+          "answerable": true,
+          "provenance": "invented"
+        },
+        {
+          "retrieved": [
+            "ArbZG_4",
+            "ArbZG_5",
+            "ArbZG_3",
+            "ArbZG_9",
+            "ArbZG_14",
+            "ArbZG_7",
+            "ArbZG_6",
+            "ArbZG_13"
+          ],
+          "first_gold_rank": 1,
+          "hit1": true,
+          "recall": true,
+          "rr": 1.0,
+          "gold_via_xref": [],
+          "qid": "q02",
+          "lang": "de",
+          "gold": [
+            "ArbZG_4"
+          ],
+          "question": "Wie lange Pause bei acht Stunden Arbeit?",
+          "answerable": true,
+          "provenance": "invented"
+        },
+        {
+          "retrieved": [
+            "ArbZG_3",
+            "ArbZG_12",
+            "ArbZG_5",
+            "ArbZG_13",
+            "ArbZG_7",
+            "ArbZG_6",
+            "ArbZG_11",
+            "ArbZG_15"
+          ],
+          "first_gold_rank": 1,
+          "hit1": true,
+          "recall": true,
+          "rr": 1.0,
+          "gold_via_xref": [],
+          "qid": "q03",
+          "lang": "en",
+          "gold": [
+            "ArbZG_3"
+          ],
+          "question": "Can I have an employee work 11 hours in one day?",
+          "answerable": true,
+          "provenance": "invented"
+        },
+        {
+          "retrieved": [
+            "ArbZG_5",
+            "ArbZG_4",
+            "ArbZG_11",
+            "ArbZG_2",
+            "ArbZG_9",
+            "ArbZG_12",
+            "ArbZG_21a",
+            "ArbZG_7"
+          ],
+          "first_gold_rank": 1,
+          "hit1": true,
+          "recall": true,
+          "rr": 1.0,
+          "gold_via_xref": [],
+          "qid": "q04",
+          "lang": "de",
+          "gold": [
+            "ArbZG_5"
+          ],
+          "question": "Wie viele Stunden Ruhezeit muss zwischen zwei Arbeitstagen liegen?",
+          "answerable": true,
+          "provenance": "invented"
+        },
+        {
+          "retrieved": [
+            "BUrlG_3",
+            "BUrlG_1",
+            "BUrlG_15a",
+            "BUrlG_16",
+            "BUrlG_5",
+            "BUrlG_7",
+            "BUrlG_13",
+            "BUrlG_12"
+          ],
+          "first_gold_rank": 1,
+          "hit1": true,
+          "recall": true,
+          "rr": 1.0,
+          "gold_via_xref": [],
+          "qid": "q05",
+          "lang": "en",
+          "gold": [
+            "BUrlG_3"
+          ],
+          "question": "How many vacation days per year is the legal minimum?",
+          "answerable": true,
+          "provenance": "invented"
+        },
+        {
+          "retrieved": [
+            "BUrlG_7",
+            "BUrlG_11",
+            "BUrlG_5",
+            "BUrlG_3",
+            "BUrlG_4",
+            "BUrlG_12",
+            "BUrlG_13"
+          ],
+          "first_gold_rank": 1,
+          "hit1": true,
+          "recall": true,
+          "rr": 1.0,
+          "gold_via_xref": [],
+          "qid": "q06",
+          "lang": "de",
+          "gold": [
+            "BUrlG_7"
+          ],
+          "question": "Wann verfaellt mein Resturlaub?",
+          "answerable": true,
+          "provenance": "invented"
+        },
+        {
+          "retrieved": [
+            "EntgFG_13",
+            "EntgFG_3",
+            "EntgFG_4a",
+            "EntgFG_2",
+            "EntgFG_12",
+            "EntgFG_11",
+            "EntgFG_8",
+            "EntgFG_4"
+          ],
+          "first_gold_rank": 2,
+          "hit1": false,
+          "recall": true,
+          "rr": 0.5,
+          "gold_via_xref": [],
+          "qid": "q07",
+          "lang": "en",
+          "gold": [
+            "EntgFG_3"
+          ],
+          "question": "How long do I keep getting paid when I am off sick?",
+          "answerable": true,
+          "provenance": "invented"
+        },
+        {
+          "retrieved": [
+            "EntgFG_5",
+            "BUrlG_9",
+            "EntgFG_3",
+            "EntgFG_13",
+            "EntgFG_9",
+            "EntgFG_7",
+            "EntgFG_4a",
+            "EntgFG_8"
+          ],
+          "first_gold_rank": 1,
+          "hit1": true,
+          "recall": true,
+          "rr": 1.0,
+          "gold_via_xref": [],
+          "qid": "q08",
+          "lang": "de",
+          "gold": [
+            "EntgFG_5"
+          ],
+          "question": "Ab wann brauche ich eine Krankmeldung vom Arzt?",
+          "answerable": true,
+          "provenance": "invented"
+        },
+        {
+          "retrieved": [
+            "MiLoG_23",
+            "MiLoG_1",
+            "MiLoG_9",
+            "MiLoG_20",
+            "MiLoG_17",
+            "MiLoG_16",
+            "MiLoG_2",
+            "MiLoG_14"
+          ],
+          "first_gold_rank": 2,
+          "hit1": false,
+          "recall": true,
+          "rr": 0.5,
+          "gold_via_xref": [],
+          "qid": "q09",
+          "lang": "en",
+          "gold": [
+            "MiLoG_1"
+          ],
+          "question": "What is the minimum wage per hour in 2025?",
+          "answerable": false,
+          "provenance": "invented"
+        },
+        {
+          "retrieved": [
+            "EStG_3b",
+            "ArbZG_6",
+            "EntgFG_10",
+            "BUrlG_12",
+            "ArbZG_2",
+            "ArbZG_21a",
+            "ArbZG_7",
+            "EntgFG_12"
+          ],
+          "first_gold_rank": 1,
+          "hit1": true,
+          "recall": true,
+          "rr": 1.0,
+          "gold_via_xref": [],
+          "qid": "q10",
+          "lang": "de",
+          "gold": [
+            "EStG_3b"
+          ],
+          "question": "Sind Zuschlaege fuer Nachtarbeit steuerfrei?",
+          "answerable": true,
+          "provenance": "invented"
+        },
+        {
+          "retrieved": [
+            "ArbZG_11",
+            "ArbZG_12",
+            "BUrlG_3",
+            "EStG_3b",
+            "ArbZG_21a",
+            "ArbZG_9",
+            "ArbZG_5",
+            "ArbZG_14"
+          ],
+          "first_gold_rank": 1,
+          "hit1": true,
+          "recall": true,
+          "rr": 1.0,
+          "gold_via_xref": [],
+          "qid": "q11",
+          "lang": "en",
+          "gold": [
+            "ArbZG_11"
+          ],
+          "question": "How many Sundays a year must stay work-free?",
+          "answerable": true,
+          "provenance": "invented"
+        },
+        {
+          "retrieved": [
+            "ArbZG_16",
+            "MiLoG_17",
+            "MiLoG_2",
+            "MiLoG_20",
+            "ArbZG_3",
+            "ArbZG_6",
+            "ArbZG_7",
+            "MiLoG_16"
+          ],
+          "first_gold_rank": 2,
+          "hit1": false,
+          "recall": true,
+          "rr": 0.5,
+          "gold_via_xref": [],
+          "qid": "q12",
+          "lang": "en",
+          "gold": [
+            "MiLoG_17"
+          ],
+          "question": "Do I have to record working hours for minimum wage employees?",
+          "answerable": true,
+          "provenance": "invented"
+        },
+        {
+          "retrieved": [
+            "BUrlG_9",
+            "ArbZG_14",
+            "EntgFG_3",
+            "EntgFG_5",
+            "BUrlG_3",
+            "ArbZG_3",
+            "ArbZG_5",
+            "EntgFG_7"
+          ],
+          "first_gold_rank": 1,
+          "hit1": true,
+          "recall": true,
+          "rr": 1.0,
+          "gold_via_xref": [],
+          "qid": "q14",
+          "lang": "de",
+          "gold": [
+            "BUrlG_9"
+          ],
+          "question": "Ich war in meinen zwei Wochen Sommerferien drei Tage mit Grippe flach und habe Papiere vom Arzt. Sind die Tage jetzt einfach weg?",
+          "answerable": true,
+          "provenance": "invented-hard"
+        },
+        {
+          "retrieved": [
+            "ArbZG_2",
+            "EStG_3b",
+            "ArbZG_21a",
+            "ArbZG_10",
+            "ArbZG_6",
+            "ArbZG_7",
+            "ArbZG_14",
+            "ArbZG_13"
+          ],
+          "first_gold_rank": 1,
+          "hit1": true,
+          "recall": true,
+          "rr": 1.0,
+          "gold_via_xref": [],
+          "qid": "q15",
+          "lang": "en",
+          "gold": [
+            "ArbZG_2"
+          ],
+          "question": "We have a small bakery and one guy starts at 4 in the morning and finishes at noon. Does that officially count as night work?",
+          "answerable": true,
+          "provenance": "invented-hard"
+        },
+        {
+          "retrieved": [
+            "ArbZG_14",
+            "ArbZG_5",
+            "EntgFG_3",
+            "ArbZG_7",
+            "EntgFG_9",
+            "ArbZG_3",
+            "ArbZG_6",
+            "ArbZG_15"
+          ],
+          "first_gold_rank": null,
+          "hit1": false,
+          "recall": false,
+          "rr": 0.0,
+          "gold_via_xref": [],
+          "qid": "q16",
+          "lang": "de",
+          "gold": [
+            "ArbZG_18"
+          ],
+          "question": "Unser Chefarzt haengt regelmaessig 14 Stunden am Stueck in der Klinik. Muessen wir als Verwaltung da eingreifen?",
+          "answerable": true,
+          "provenance": "invented-hard"
+        },
+        {
+          "retrieved": [
+            "BUrlG_4",
+            "BUrlG_7",
+            "BUrlG_6",
+            "BUrlG_1",
+            "BUrlG_8",
+            "BUrlG_12",
+            "BUrlG_5",
+            "BUrlG_13"
+          ],
+          "first_gold_rank": 1,
+          "hit1": true,
+          "recall": true,
+          "rr": 1.0,
+          "gold_via_xref": [],
+          "qid": "q17",
+          "lang": "en",
+          "gold": [
+            "BUrlG_4"
+          ],
+          "question": "I started this job in March and want to take a week off in May. My boss says I have not built anything up yet and get nothing until next year. Is that right?",
+          "answerable": true,
+          "provenance": "invented-hard"
+        },
+        {
+          "retrieved": [
+            "EntgFG_2",
+            "EntgFG_11",
+            "BUrlG_12",
+            "MiLoG_2",
+            "EntgFG_12",
+            "EntgFG_1",
+            "EntgFG_10",
+            "EntgFG_4"
+          ],
+          "first_gold_rank": 1,
+          "hit1": true,
+          "recall": true,
+          "rr": 1.0,
+          "gold_via_xref": [],
+          "qid": "q18",
+          "lang": "de",
+          "gold": [
+            "EntgFG_2"
+          ],
+          "question": "Der 1. Mai fiel bei uns auf einen Donnerstag, die Halle stand still und keiner war da. Muss ich den Leuten den Tag trotzdem auszahlen?",
+          "answerable": true,
+          "provenance": "invented-hard"
+        },
+        {
+          "retrieved": [
+            "EntgFG_12",
+            "ArbZG_9",
+            "EStG_3b",
+            "ArbZG_13",
+            "EntgFG_2",
+            "ArbZG_10",
+            "ArbZG_14",
+            "ArbZG_11"
+          ],
+          "first_gold_rank": 6,
+          "hit1": false,
+          "recall": true,
+          "rr": 0.16666666666666666,
+          "gold_via_xref": [
+            "ArbZG_10"
+          ],
+          "qid": "q19",
+          "lang": "en",
+          "gold": [
+            "ArbZG_10"
+          ],
+          "question": "I run a bakery with four people. Can one of them come in on Sunday morning for a couple of hours so the rolls are on the shelf, and what do I owe her for it?",
+          "answerable": true,
+          "provenance": "invented-hard"
+        },
+        {
+          "retrieved": [
+            "MiLoG_2",
+            "EntgFG_2",
+            "EntgFG_4",
+            "ArbZG_3",
+            "BUrlG_11",
+            "ArbZG_6",
+            "ArbZG_7",
+            "ArbZG_11"
+          ],
+          "first_gold_rank": 5,
+          "hit1": false,
+          "recall": true,
+          "rr": 0.2,
+          "gold_via_xref": [],
+          "qid": "q20",
+          "lang": "de",
+          "gold": [
+            "BUrlG_11"
+          ],
+          "question": "Ich habe in den letzten Monaten viel laenger gearbeitet als im Vertrag steht. Wird mein Gehalt fuer die freien Wochen deshalb hoeher?",
+          "answerable": true,
+          "provenance": "invented-hard"
+        },
+        {
+          "retrieved": [
+            "EntgFG_12",
+            "EntgFG_3",
+            "EntgFG_13",
+            "EntgFG_5",
+            "EntgFG_7",
+            "EntgFG_8",
+            "EntgFG_9",
+            "EntgFG_3a"
+          ],
+          "first_gold_rank": 5,
+          "hit1": false,
+          "recall": true,
+          "rr": 0.2,
+          "gold_via_xref": [],
+          "qid": "q21",
+          "lang": "en",
+          "gold": [
+            "EntgFG_7"
+          ],
+          "question": "One of my people has been off for over a week and still has not handed in anything from the doctor, even after I asked twice. Am I allowed to stop the money until he does?",
+          "answerable": true,
+          "provenance": "invented-hard"
+        },
+        {
+          "retrieved": [
+            "MiLoG_13",
+            "ArbZG_6",
+            "BUrlG_8",
+            "EntgFG_12",
+            "MiLoG_22",
+            "ArbZG_7",
+            "ArbZG_14",
+            "ArbZG_3"
+          ],
+          "first_gold_rank": 5,
+          "hit1": false,
+          "recall": true,
+          "rr": 0.2,
+          "gold_via_xref": [],
+          "qid": "q22",
+          "lang": "de",
+          "gold": [
+            "MiLoG_22"
+          ],
+          "question": "Ein Student schnuppert bei uns sechs Wochen in den Semesterferien rein, freiwillig, einfach um den Beruf mal zu sehen. Muessen wir ihm die 12 Euro die Stunde zahlen?",
+          "answerable": true,
+          "provenance": "invented-hard"
+        },
+        {
+          "retrieved": [
+            "MiLoG_2",
+            "EStG_3b",
+            "EntgFG_5",
+            "ArbZG_21a",
+            "ArbZG_22",
+            "ArbZG_3",
+            "ArbZG_13",
+            "ArbZG_7"
+          ],
+          "first_gold_rank": 1,
+          "hit1": true,
+          "recall": true,
+          "rr": 1.0,
+          "gold_via_xref": [],
+          "qid": "q23",
+          "lang": "en",
+          "gold": [
+            "MiLoG_2"
+          ],
+          "question": "We tally up the hours at the end of the month but the transfer sometimes only goes out weeks later. How late am I actually allowed to be with the money?",
+          "answerable": true,
+          "provenance": "invented-hard"
+        }
+      ]
+    }
+  ]
+}

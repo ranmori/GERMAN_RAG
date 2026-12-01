@@ -70,6 +70,11 @@ QUESTIONS = HERE / "questions.jsonl"
 ANSWER_PY = ROOT / "scripts" / "05_answer.py"
 DEFAULT_RUN = HERE / "runs" / "answers.jsonl"
 
+# Step 5's OpenAI-compatible preset names, restated here because argparse needs
+# the choices before 05_answer.py is loaded. Checked against the real PRESETS
+# once it is loaded (see main), so the two cannot drift apart silently.
+ANSWER_BACKENDS = ("gemini", "groq", "openrouter", "local")
+
 
 def load_by_path(path: Path, name: str):
     """Import a scripts/NN_*.py module by path.
@@ -115,6 +120,31 @@ def cache_key(qid: str, mode: str, k: int, index: str, model: str) -> str:
     return f"{qid}|{index}|{mode}|k{k}|{model}"
 
 
+def sole_cached_model(out: Path, *, mode: str, k: int, index: str) -> str:
+    """The one model with saved answers for this config, for --report.
+
+    cache_key() embeds the model, which is right -- two backends' answers must
+    not collide in one run file. The cost is that --report has to know the
+    model before it can find anything, and the caller rarely remembers it. So
+    invert the key: read the run file and see who actually answered. One model
+    is the normal case and is used silently; several is genuinely ambiguous and
+    is better refused than guessed at.
+    """
+    suffix = f"|{index}|{mode}|k{k}|"
+    models = sorted({rec["key"].rsplit("|", 1)[-1]
+                     for rec in load_run(out).values()
+                     if suffix in rec.get("key", "")})
+    if not models:
+        raise SystemExit(f"no saved answers in {out} for "
+                         f"index={index} mode={mode} k={k}\n"
+                         f"  run without --report to generate some")
+    if len(models) > 1:
+        raise SystemExit(f"{out} holds answers from {len(models)} models: "
+                         f"{', '.join(models)}\n"
+                         f"  pass --model <id> to choose which run to grade")
+    return models[0]
+
+
 def grade_answer(q: dict, data: dict, retrieved_ids: list[str]) -> dict:
     """Score one answer against one key entry. Pure function, no API."""
     gold = set(q["gold_ids"])
@@ -156,7 +186,7 @@ def grade_answer(q: dict, data: dict, retrieved_ids: list[str]) -> dict:
 
 
 def answer_one(answer_mod, search, index, bm, q: dict, *, mode: str, k: int,
-               model: str, effort: str) -> dict:
+               model: str, effort: str, backend: str = "claude") -> dict:
     """Retrieve, call the API once, return the raw record to be cached.
 
     Deliberately stores the retrieved ids alongside the answer: notes.md 7 --
@@ -168,7 +198,13 @@ def answer_one(answer_mod, search, index, bm, q: dict, *, mode: str, k: int,
     if not hits:                                   # bm25 can return nothing at all
         return {"error": "no sections retrieved", "retrieved": [], "answer": None}
     prompt = answer_mod.build_prompt(q["question"], hits)
-    data = answer_mod.ask_claude(prompt, model=model, effort=effort, show_thinking=False)
+    # Same prompt either way; step 5 keeps both backends behind one SCHEMA, so
+    # the grading below cannot tell which model answered -- which is what makes
+    # a free-backend run comparable to a Claude one.
+    if backend == "claude":
+        data = answer_mod.ask_claude(prompt, model=model, effort=effort, show_thinking=False)
+    else:
+        data = answer_mod.ask_openai_compatible(prompt, model=model, backend=backend)
     return {
         "retrieved": [{"id": h["id"], "rank": h["rank"], "score": h["score"]} for h in hits],
         "answer": data,
@@ -250,12 +286,41 @@ def main() -> int:
                     help="ignore cached answers and call the API again")
     ap.add_argument("--allow-stale", action="store_true",
                     help="run even if chunks.jsonl no longer matches the index")
+    # Mirrors step 5's flags. cache_key() already includes the model, so answers
+    # from two backends coexist in one --out file instead of overwriting.
+    ap.add_argument("--backend", default="claude",
+                    choices=["claude", *ANSWER_BACKENDS],
+                    help="which model answers (default: claude)")
+    ap.add_argument("--model", default=None,
+                    help="model id; required unless --backend claude")
     args = ap.parse_args()
 
     answer_mod = load_by_path(ANSWER_PY, "answer05")
     search = answer_mod.load_search()               # reuse step 5's loader rather than a second copy
     index_dir = args.index or search.INDEX_DIR
-    model = answer_mod.MODEL
+
+    # Fail loudly if step 5 gained or renamed a preset and this file's copy of
+    # the list was not updated.
+    if set(ANSWER_BACKENDS) != set(answer_mod.PRESETS):
+        raise SystemExit(f"ANSWER_BACKENDS {sorted(ANSWER_BACKENDS)} no longer matches "
+                         f"05_answer.py PRESETS {sorted(answer_mod.PRESETS)}")
+
+    if args.model:
+        model = args.model
+    elif args.report:
+        # --report makes no calls, so there is no backend to take a default
+        # from -- the only model that matters is whichever one already
+        # answered. Defaulting to Claude's MODEL here made a bare --report miss
+        # a saved gemini run completely and report "no graded answers", which
+        # reads like the run was lost.
+        model = sole_cached_model(args.out, mode=args.mode, k=args.k,
+                                  index=index_dir.name)
+        print(f"[--report: grading the saved {model} run]", file=sys.stderr)
+    elif args.backend == "claude":
+        model = answer_mod.MODEL
+    else:
+        raise SystemExit(f"--backend {args.backend} needs an explicit --model\n"
+                         f"  py scripts/05_answer.py --backend {args.backend} --list-models")
 
     questions = load_questions()
     if args.qid:
@@ -287,7 +352,7 @@ def main() -> int:
             print(f"{q['qid']}: calling the API ...", file=sys.stderr)
             got = answer_one(answer_mod, search, index, bm, q,
                              mode=args.mode, k=args.k, model=model,
-                             effort=answer_mod.EFFORT)
+                             effort=answer_mod.EFFORT, backend=args.backend)
             rec = {"key": key, "qid": q["qid"], "mode": args.mode, "k": args.k,
                    "index": index_dir.name, "model": model,
                    "ts": time.strftime("%Y-%m-%dT%H:%M:%S"), **got}
@@ -304,8 +369,11 @@ def main() -> int:
                                  [h["id"] for h in rec["retrieved"]]))
 
     if not rows:
-        print("no graded answers. Run without --report to call the API "
-              "(needs `py -m pip install anthropic` and credentials -- notes.md 7).",
+        print("no graded answers. Run without --report to call a model:\n"
+              "  py eval/grade_answers.py                                "
+              "# Claude; needs `pip install anthropic` + credentials\n"
+              "  py eval/grade_answers.py --backend gemini --model <id>  "
+              "# free tier; ids from 05_answer.py --list-models",
               file=sys.stderr)
         return 1
 

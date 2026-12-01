@@ -33,6 +33,16 @@ Four decisions worth knowing about:
    question is the answer's shape. `conflict` lets the model say "these two
    sections pull in different directions" instead of silently picking one.
 
+5. THE GENERATOR IS A SWAPPABLE BACKEND. Everything above this step is local
+   and free; this step is the only one that needs a remote model, which made
+   it the only thing blocking step 6. So there are two backends behind one
+   prompt and one SCHEMA: `claude` (the Anthropic SDK) and `openai`, which
+   speaks the OpenAI-compatible protocol that Google AI Studio, Groq,
+   OpenRouter and a local Ollama all expose. The point is not provider
+   shopping -- it is that "the answer was wrong" and "this model is weak at
+   German" are different failures, and you cannot separate them without
+   running the same prompt through two models. See PRESETS below.
+
 The German text is the authoritative version and is what we index; the English
 answer is a translation produced for the reader (notes.md §8).
 
@@ -42,8 +52,21 @@ Run it:
     py scripts/05_answer.py --json "..."        # machine-readable, for step 6
     py scripts/05_answer.py --mode hybrid -k 8 "Mindestlohn 2025"
 
-Needs `py -m pip install anthropic` and credentials (ANTHROPIC_API_KEY, or an
-`ant auth login` profile). `--dry-run` needs neither.
+On a free provider (no card, no local GPU) -- pick a preset, then a model:
+    py scripts/05_answer.py --backend gemini --list-models
+    py scripts/05_answer.py --backend gemini --model <id> "..."
+    py scripts/05_answer.py --backend groq   --model <id> "..."
+    py scripts/05_answer.py --backend local  --model qwen3:4b "..."   # ollama
+
+`--list-models` asks the provider what it actually serves today, because model
+ids churn and a hardcoded one rots silently into a 404.
+
+Needs:
+  --backend claude   `py -m pip install anthropic`, plus ANTHROPIC_API_KEY or
+                     an `ant auth login` profile.
+  everything else    `py -m pip install requests` (already a step-1 dependency)
+                     and the preset's API key in its env var (see PRESETS).
+  --dry-run          nothing at all.
 """
 import argparse                 # command-line flags
 import importlib.util           # to load 04_search.py, whose name starts with a digit
@@ -65,6 +88,40 @@ MAX_TOKENS = 16000        # the non-streaming default; thinking tokens count tow
 # stopping. "default" routes by refusal category, so there is no model list
 # here to maintain.
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
+
+# OpenAI-compatible backends, as (base_url, api-key env var). All four speak
+# the same /chat/completions protocol, so one adapter covers them; they differ
+# only in URL, key, and which models they serve.
+#
+# No default model id is listed on purpose. Provider model names change often
+# enough that a baked-in default would mostly serve to produce a confusing 404
+# six months from now -- `--list-models` asks instead.
+#
+#   gemini      Google AI Studio. Free tier, no card. Strongest German of the
+#               four, which matters most here (the corpus is German statute).
+#   groq        Free tier, open-weights models, very fast.
+#   openrouter  Aggregator; its `:free` model ids cost nothing. Check the
+#               model's page for json_schema support before trusting --json.
+#   local       Ollama or llama.cpp on localhost. No key, no network, no
+#               rate limit. On 8GB of RAM expect a ~4B model, i.e. the weakest
+#               option -- useful as a control, not as the answer.
+PRESETS = {
+    "gemini":     ("https://generativelanguage.googleapis.com/v1beta/openai/", "GEMINI_API_KEY"),
+    "groq":       ("https://api.groq.com/openai/v1",                           "GROQ_API_KEY"),
+    "openrouter": ("https://openrouter.ai/api/v1",                             "OPENROUTER_API_KEY"),
+    "local":      ("http://localhost:11434/v1",                                "OLLAMA_API_KEY"),
+}
+
+# Budget for the OpenAI-compatible path. Lower than MAX_TOKENS because a free
+# tier's tokens-per-minute cap is the binding constraint, not the model's
+# ceiling.
+#
+# Not as low as the ~600 tokens an answer actually needs, though: Gemini 2.5+
+# and other thinking models served over this protocol DO bill reasoning tokens
+# against max_tokens, and spend them before emitting the first visible byte.
+# At 2000 the eval died on q03 with a response that hit the cap having produced
+# no prose at all. The headroom below is for thinking, not for a longer answer.
+MAX_TOKENS_OPENAI = 8000
 
 SYSTEM = """\
 You are a German labour-law assistant. You answer in English, for an audience \
@@ -267,6 +324,164 @@ def ask_claude(prompt: str, *, model: str, effort: str, show_thinking: bool) -> 
     return data
 
 
+def _resolve_backend(backend: str) -> tuple[str, str]:
+    """Return (base_url, api_key) for an OpenAI-compatible preset."""
+    import os
+
+    base_url, env_var = PRESETS[backend]
+    api_key = os.environ.get(env_var, "")
+    # The local preset needs no real credential, but the OpenAI client library
+    # and most servers still want *something* in the Authorization header.
+    if not api_key:
+        if backend == "local":
+            api_key = "not-needed"
+        else:
+            raise SystemExit(
+                f"no API key for --backend {backend}\n"
+                f"  set {env_var} (free, no card: "
+                f"{'aistudio.google.com' if backend == 'gemini' else 'the provider console'})"
+            )
+    return base_url.rstrip("/"), api_key
+
+
+def list_models(backend: str) -> int:
+    """Print the model ids this provider actually serves right now.
+
+    Exists because provider model names churn: discovering them beats guessing
+    and getting a 404 that reads like a broken script.
+    """
+    import requests
+
+    base_url, api_key = _resolve_backend(backend)
+    try:
+        r = requests.get(f"{base_url}/models",
+                         headers={"Authorization": f"Bearer {api_key}"},
+                         timeout=30)
+    except requests.RequestException as exc:
+        raise SystemExit(f"could not reach {base_url}: {exc}")
+    if r.status_code != 200:
+        raise SystemExit(f"{base_url}/models returned {r.status_code}: {r.text[:300]}")
+
+    ids = sorted(m["id"] for m in r.json().get("data", []))
+    for i in ids:
+        print(i)
+    print(f"\n[{len(ids)} models on {backend}; pass one as --model]", file=sys.stderr)
+    return 0
+
+
+def ask_openai_compatible(prompt: str, *, model: str, backend: str) -> dict:
+    """Send the prompt to an OpenAI-compatible endpoint and validate the reply.
+
+    Same prompt, same SCHEMA, same returned dict shape as ask_claude -- so step
+    6 cannot tell which backend produced an answer, and the two are comparable.
+
+    Two JSON strategies, tried in order, because support is uneven across free
+    providers:
+
+      1. `response_format: json_schema` -- the server constrains decoding, so
+         the reply cannot violate SCHEMA. Equivalent to Claude's
+         output_config.format.
+      2. `response_format: json_object` + the schema pasted into the prompt --
+         valid JSON is guaranteed, conformance to SCHEMA is not. A weak model
+         will omit `conflict` or invent a field, so the reply is checked
+         against SCHEMA's required keys here rather than trusted.
+
+    Strategy 2 is a real downgrade, not a transparent fallback: it is the
+    difference between "cannot be malformed" and "usually isn't".
+    """
+    import requests
+
+    base_url, api_key = _resolve_backend(backend)
+    url = f"{base_url}/chat/completions"
+    headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
+
+    def post(body: dict) -> requests.Response:
+        try:
+            return requests.post(url, headers=headers, json=body, timeout=180)
+        except requests.RequestException as exc:
+            raise SystemExit(f"could not reach {url}: {exc}")
+
+    base_body = {
+        "model": model,
+        "max_tokens": MAX_TOKENS_OPENAI,
+        "messages": [{"role": "system", "content": SYSTEM},
+                     {"role": "user", "content": prompt}],
+    }
+
+    # Strategy 1: server-enforced schema.
+    body = dict(base_body)
+    body["response_format"] = {
+        "type": "json_schema",
+        "json_schema": {"name": "labour_law_answer", "strict": True, "schema": SCHEMA},
+    }
+    r = post(body)
+
+    # A 400 here usually means "this model does not do json_schema". Retry in
+    # JSON-object mode rather than giving up -- but say so on stderr, because
+    # the weaker guarantee changes how much the eval's output can be trusted.
+    if r.status_code == 400:
+        print(f"[{model} rejected json_schema; retrying in json_object mode "
+              f"-- SCHEMA is no longer enforced by the server]", file=sys.stderr)
+        body = dict(base_body)
+        body["response_format"] = {"type": "json_object"}
+        body["messages"] = [
+            {"role": "system", "content": SYSTEM},
+            {"role": "user", "content": prompt + "\n\n--- REPLY FORMAT ---\n"
+                                       "Reply with JSON only, matching this schema exactly:\n"
+                                       + json.dumps(SCHEMA, indent=2)},
+        ]
+        r = post(body)
+
+    if r.status_code == 429:                      # free tiers hit this routinely
+        raise SystemExit(f"rate limited by {backend}; retry after "
+                         f"{r.headers.get('retry-after', 'a minute')}s")
+    if r.status_code != 200:
+        raise SystemExit(f"{backend} returned {r.status_code}: {r.text[:500]}")
+
+    payload = r.json()
+    try:
+        choice = payload["choices"][0]
+    except (KeyError, IndexError):
+        raise SystemExit(f"unexpected response shape from {backend}: {str(payload)[:300]}")
+
+    # A truncated reply is invalid JSON, so name the real cause rather than
+    # letting json.loads raise something cryptic.
+    if choice.get("finish_reason") == "length":
+        raise SystemExit(f"response hit max_tokens ({MAX_TOKENS_OPENAI}); lower -k")
+
+    text = (choice.get("message") or {}).get("content") or ""
+    if not text.strip():
+        raise SystemExit(f"empty reply from {model} (finish_reason="
+                         f"{choice.get('finish_reason')})")
+
+    # Some models wrap JSON in a markdown fence despite being asked not to.
+    text = text.strip()
+    if text.startswith("```"):
+        text = text.split("\n", 1)[1] if "\n" in text else text
+        text = text.rsplit("```", 1)[0]
+
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise SystemExit(f"{model} did not return valid JSON ({exc})\n{text[:500]}")
+
+    # Under strategy 2 nothing guaranteed the shape, so check it here. Step 6
+    # indexes these keys unconditionally; a KeyError three files away is a
+    # worse error message than this one.
+    missing = [k for k in SCHEMA["required"] if k not in data]
+    if missing:
+        raise SystemExit(f"{model} omitted required field(s): {', '.join(missing)}")
+    data.setdefault("conflict", None)
+
+    usage = payload.get("usage") or {}
+    data["_usage"] = {
+        "input_tokens": usage.get("prompt_tokens", 0),
+        "output_tokens": usage.get("completion_tokens", 0),
+        "model": payload.get("model", model),     # what the provider says it used
+    }
+    return data
+
+
 def format_answer(data: dict, hits: list[dict]) -> str:
     """Render the reply for a terminal reader."""
     lines = []
@@ -303,13 +518,21 @@ def format_answer(data: dict, hits: list[dict]) -> str:
 def main() -> int:
     """Retrieve, ask, print. Returns the process exit code."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("question", nargs="+", help="the question, in English or German")
+    # nargs="*" rather than "+": --list-models takes no question.
+    ap.add_argument("question", nargs="*", help="the question, in English or German")
+    ap.add_argument("--backend", default="claude", choices=["claude", *PRESETS],
+                    help="which model serves step 5 (default: claude)")
+    ap.add_argument("--list-models", action="store_true",
+                    help="print the model ids --backend serves, then exit")
     ap.add_argument("-k", type=int, default=5, help="how many § to put in the prompt")
     ap.add_argument("--mode", default="semantic",
                     choices=["semantic", "bm25", "hybrid"], help="retrieval mode (step 4)")
     ap.add_argument("--index", type=Path, default=None,
                     help="index directory (default: step 4's default)")
-    ap.add_argument("--model", default=MODEL)
+    # No default: it is MODEL only for --backend claude, and a required flag
+    # for the others, where guessing an id is how you get a 404.
+    ap.add_argument("--model", default=None,
+                    help=f"model id (default for --backend claude: {MODEL})")
     ap.add_argument("--effort", default=EFFORT,
                     choices=["low", "medium", "high", "xhigh", "max"])
     ap.add_argument("--show-thinking", action="store_true",
@@ -322,7 +545,25 @@ def main() -> int:
                     help="retrieve even if chunks.jsonl no longer matches the index")
     args = ap.parse_args()
 
-    question = " ".join(args.question)            # nargs="+" means unquoted questions work too
+    # Discovery mode: needs a backend and a key, but no question and no index.
+    if args.list_models:
+        if args.backend == "claude":
+            raise SystemExit("--list-models applies to the OpenAI-compatible backends; "
+                             f"for Claude the model is {MODEL}")
+        return list_models(args.backend)
+
+    if not args.question:
+        ap.error("a question is required (or pass --list-models)")
+
+    if args.model is None:
+        if args.backend == "claude":
+            args.model = MODEL
+        else:
+            raise SystemExit(
+                f"--backend {args.backend} needs an explicit --model\n"
+                f"  py scripts/05_answer.py --backend {args.backend} --list-models")
+
+    question = " ".join(args.question)            # nargs="*" means unquoted questions work too
 
     search = load_search()                        # the step 4 module, loaded by path
     index_dir = args.index or search.INDEX_DIR    # reuse step 4's default rather than restating it
@@ -348,8 +589,14 @@ def main() -> int:
               f"no API call made]", file=sys.stderr)
         return 0
 
-    data = ask_claude(prompt, model=args.model, effort=args.effort,
-                      show_thinking=args.show_thinking)
+    if args.backend == "claude":
+        data = ask_claude(prompt, model=args.model, effort=args.effort,
+                          show_thinking=args.show_thinking)
+    else:
+        # --effort and --show-thinking are Claude-only; the OpenAI-compatible
+        # protocol has no equivalent, so they are silently inapplicable rather
+        # than silently ignored.
+        data = ask_openai_compatible(prompt, model=args.model, backend=args.backend)
 
     if args.json:
         # Record what was retrieved alongside the answer: at step 6, "the
@@ -357,6 +604,7 @@ def main() -> int:
         # different failures with different fixes.
         print(json.dumps({
             "question": question,
+            "backend": args.backend,              # so a results file says which model answered
             "mode": args.mode,
             "index": str(index_dir),
             "retrieved": [{"id": h["id"], "rank": h["rank"], "score": h["score"]} for h in hits],

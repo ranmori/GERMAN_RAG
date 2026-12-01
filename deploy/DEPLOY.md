@@ -22,38 +22,50 @@ is missing, rebuild with steps 01–03; if the run file is missing the gallery
 degrades to a notice rather than crashing, and the "Ask it yourself" tab still
 works.
 
-## The one wrinkle: shipping the derived data
-
-`data/` and `eval/runs/` are **gitignored on purpose** — the corpus is
-re-downloadable and the cached answers cost money rather than being source.
-That policy stays. But the Space needs them, so they are force-added **to the
-Space remote only**:
+## Publishing
 
 ```sh
-git remote add space https://huggingface.co/spaces/<user>/<space-name>
-
-cp deploy/space-README.md README.md        # HF reads frontmatter from README.md
-git add -f README.md \
-           data/index/meta.json data/index/vectors.npy \
-           data/chunks.jsonl data/xrefs.json \
-           eval/runs/answers.jsonl
-git commit -m "Space: ship prebuilt index and graded run"
-git push space HEAD:main
+py deploy/push_space.py --space <user>/<name> --dry-run   # list, upload nothing
+py deploy/push_space.py --space <user>/<name>             # private
+py deploy/push_space.py --space <user>/<name> --public
 ```
 
-About 0.5 MB in total. Two things to get right:
+About 0.86 MB across 22 files. It defaults to **private**, because a Space is a
+public web page under your name and that should be typed, not defaulted.
 
-- **`chunks.jsonl` and the index must ship together.** `load_index(strict=True)`
-  verifies `chunks_digest`, and app.py deliberately keeps `strict=True` so a
-  mismatch fails at boot rather than serving sections the vectors don't
-  describe. Ship one without the other and the Space won't start — which is the
-  correct behaviour, but confusing if you weren't expecting it.
-- **Don't let that `README.md` copy land on `main`.** It replaces the project
-  README with the Space's. Keep it on the Space branch, or copy it in a
-  throwaway worktree.
+### Why a script and not `git push space`
 
-Pre-shipping beats rebuilding at boot: deterministic startup, and no dependency
-on gesetze-im-internet.de being reachable from HF's build container.
+This project is a **subdirectory** (`Rag/`) of a repo whose root holds an
+unrelated project, with its own remotes. A Space serves `app_file` from the
+repo *root*, so pushing the git repo would place `Rag/app.py` one level too
+deep — the Space would not find the app — and would ship the sibling project
+alongside it. Uploading the folder makes `Rag/`'s contents the Space root.
+
+It also solves the data problem without touching `.gitignore`. `data/` and
+`eval/runs/` are gitignored on purpose — the corpus is re-downloadable and the
+cached answers cost money rather than being source — and that policy stays,
+while `upload_folder` ships the four derived files the Space needs anyway.
+
+The upload list is an **allowlist**, not an ignore-list. That is deliberate:
+since this deliberately ships gitignored files, "everything except X" is how a
+stray model cache or a `.env` ends up on a public page.
+
+Two things to get right:
+
+- **`chunks.jsonl` and the index ship together.** `load_index(strict=True)`
+  verifies `chunks_digest`, and app.py keeps `strict=True` so a mismatch fails
+  at boot rather than serving sections the vectors don't describe. Ship one
+  without the other and the Space won't start — correct behaviour, confusing if
+  unexpected. The script's allowlist always takes both.
+- **`deploy/space-README.md` uploads as `README.md`.** HF reads the Space
+  config from frontmatter in the root README, and the project's own README is a
+  different document. The script uploads it under the new name rather than
+  copying over anything locally.
+
+Pre-shipping the index beats rebuilding at boot: deterministic startup, and no
+dependency on gesetze-im-internet.de being reachable from HF's build container.
+`data/raw/` (~2 MB of source XML) is not uploaded — step 01 re-downloads it and
+nothing reads it at serve time.
 
 ## What the Space does and doesn't need
 
@@ -77,6 +89,6 @@ on gesetze-im-internet.de being reachable from HF's build container.
 |---|---|
 | `index corrupt: N vectors but M ids` | shipped `vectors.npy` and `meta.json` from different builds |
 | `chunks.jsonl no longer matches` at boot | `chunks.jsonl` and the index came from different runs of step 03 |
-| gallery shows a notice, app otherwise fine | `eval/runs/answers.jsonl` wasn't force-added |
+| gallery shows a notice, app otherwise fine | `eval/runs/answers.jsonl` missing; run the eval, then re-push |
 | `ModuleNotFoundError: lxml` | something is importing step 02 at serve time; it shouldn't be |
 | gradio API errors after an SDK bump | `sdk_version` in frontmatter drifted from the `gradio==` pin in `requirements.txt`; keep them equal |

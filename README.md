@@ -15,20 +15,37 @@ did**, and the gotchas actually hit. This README is just the map.
 
 ## Demo
 
-`app.py` is a Gradio front end built around the **eval**, not the answer box —
-all 25 graded questions with their marks, failures included and explained, the
-retrieved German text beside every answer, and a free-text box for your own
-questions.
+Both front ends are built around the **eval**, not the answer box: all 25
+graded questions with their marks, failures included and explained, and the
+retrieved German text beside every answer.
+
+**Hosted** — a static page, free to host, with no server anywhere:
+
+```sh
+py deploy/build_static.py        # -> deploy/static/index.html
+py deploy/push_space.py --space <user>/<name>
+```
+
+Live retrieval still works on it, *in the visitor's browser*: the same
+`intfloat/multilingual-e5-base` via transformers.js, scoring all 82 sections
+locally, with the 0.25 MB index fetched as float32. It runs at **fp16, not
+int8** — int8 halves the download and reorders near-tied sections (identical
+top-5 only 1/7 vs fp16's 7/7), which would stop the box being the system these
+numbers describe. Answer generation uses the visitor's own free Gemini key,
+sent straight from their browser to Google. Details and the measurements:
+[`deploy/DEPLOY.md`](deploy/DEPLOY.md).
+
+**Local** — `app.py`, the Gradio version, if you'd rather not download a model
+into a browser tab:
 
 ```sh
 py -m pip install -r requirements.txt
-py app.py                      # http://127.0.0.1:7860
+py app.py                        # http://127.0.0.1:7860
 ```
 
-Retrieval is free and offline, so it always runs; generating an answer for a
-*novel* question uses your own free Gemini key and nothing is stored. The 25
-gallery answers ship pre-computed, so the demo costs nothing to show and cannot
-be run up. Deployment to HF Spaces: [`deploy/DEPLOY.md`](deploy/DEPLOY.md).
+Retrieval is free and offline either way, so it always runs. The 25 gallery
+answers ship pre-computed, so the demo costs nothing to show and cannot be run
+up by traffic.
 
 ## Why RAG rather than asking a model directly
 

@@ -1,11 +1,34 @@
 # Deploying the demo to Hugging Face Spaces
 
-Target is **HF Spaces, free CPU tier**. Chosen because the index is trivial
-(0.3 MB, 82×768 float32 — brute-force cosine over 82 rows is microseconds) but
-the embedding model is not: `intfloat/multilingual-e5-base` is ~500 MB and must
-be resident. That rules out serverless on cold-start grounds, and makes Spaces
-the natural home — the model comes off HF's own CDN and `sentence-transformers`
-is native there.
+**A new Gradio Space requires an HF PRO subscription.** Creating one on free
+`cpu-basic` returns `402 Payment Required`:
+
+> Static Spaces are free for everyone, but hosting Gradio and Docker Spaces on
+> free cpu-basic requires a PRO subscription.
+
+Gradio Spaces created *before* that change keep running, which is misleading if
+you have one — ours did. So there are two deployment targets, and the free one
+is the default.
+
+| | `--sdk static` (default) | `--sdk gradio` |
+|---|---|---|
+| cost | **free** | HF PRO (~$9/mo) |
+| the graded 25-question eval | ✅ all of it | ✅ |
+| live free-text retrieval | ❌ runs locally instead | ✅ |
+| build time | none, serves instantly | ~500 MB model download |
+| sleeps when idle | never | yes |
+
+The static page loses less than it sounds. The eval was always the centrepiece,
+and it is **precomputed data** — grades, answers, citations and the retrieved
+German text all bake into one 163 kB HTML file. Only the free-text box genuinely
+needs a process, because an arbitrary question needs the ~500 MB
+`intfloat/multilingual-e5-base`. (The *index* is trivial — 0.3 MB, 82×768
+float32, brute-force cosine over 82 rows is microseconds. The model is the only
+reason this ever needed a server, and the reason serverless was ruled out.)
+
+There is deliberately **no client-side search substitute** on the static page.
+A lexical JS index would be easy and would contradict the project's own finding
+that BM25 scores 0.021 MRR on English questions here.
 
 ## Run it locally first
 
@@ -25,10 +48,42 @@ works.
 ## Publishing
 
 ```sh
+py deploy/build_static.py                                 # -> deploy/static/index.html
+py deploy/build_static.py --open                          # and view it
+
 py deploy/push_space.py --space <user>/<name> --dry-run   # list, upload nothing
-py deploy/push_space.py --space <user>/<name>             # private
+py deploy/push_space.py --space <user>/<name>             # static, private
 py deploy/push_space.py --space <user>/<name> --public
+py deploy/push_space.py --space <user>/<name> --sdk gradio # needs PRO
 ```
+
+`build_static.py` recomputes the grades from `questions.jsonl` +
+`answers.jsonl` through the same `grade_answer()` the eval uses, so the page
+cannot drift from the committed numbers. Rebuild and re-push after any new eval
+run.
+
+### Test the page before pushing
+
+The static page is generated JS inside generated HTML — two layers where a
+quoting slip yields a blank page rather than an error. It has already happened
+once: a Python-level `\"` collapsed inside the template and emitted
+`class="k"` unescaped. Reading it did not catch that; running it did.
+
+```sh
+npm install jsdom                 # not a project dependency
+node deploy/test_static.js deploy/static/index.html
+```
+
+If you install jsdom somewhere other than this directory, point node at it —
+`require` resolves relative to the *script*, not your shell's cwd:
+
+```sh
+NODE_PATH=/path/to/node_modules node deploy/test_static.js deploy/static/index.html
+```
+
+22 checks: no JS errors, all 25 entries render, exactly three graded failures
+(q16/q17/q19), q16 badged a failure *despite* a correct sufficiency call, and
+q09's correct refusal **not** badged one.
 
 About 0.86 MB across 22 files. It defaults to **private**, because a Space is a
 public web page under your name and that should be typed, not defaulted.
@@ -92,3 +147,6 @@ nothing reads it at serve time.
 | gallery shows a notice, app otherwise fine | `eval/runs/answers.jsonl` missing; run the eval, then re-push |
 | `ModuleNotFoundError: lxml` | something is importing step 02 at serve time; it shouldn't be |
 | gradio API errors after an SDK bump | `sdk_version` in frontmatter drifted from the `gradio==` pin in `requirements.txt`; keep them equal |
+| `402 Payment Required` on create | a new Gradio Space needs HF PRO; use `--sdk static` |
+| `short_description` rejected | the frontmatter field caps at 60 characters |
+| static Space shows a default page | `index.html` must be at the repo ROOT, not in `deploy/static/` |

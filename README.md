@@ -56,7 +56,7 @@ QUERY (per question)
 | 3 | Embed + build index | ✅ | `scripts/03_embed.py` |
 | 4 | Retrieve top-k (+ xref expansion) | ✅ | `scripts/04_search.py` |
 | 5 | Answer with citations | ✅ run live on a free backend | `scripts/05_answer.py` |
-| 6 | Evaluate | 🟡 retrieval graded; answers graded on 20/25 | `eval/` |
+| 6 | Evaluate | ✅ retrieval and answers both graded | `eval/` |
 
 Steps 5 and 6b need a remote model; everything else — ingest, retrieval,
 retrieval evaluation — is **free and offline**, with embeddings running locally
@@ -141,28 +141,33 @@ citation graph buys a question. See notes.md §12.
 
 ### Answer quality
 
-Measured for the first time on 2026-11-29: `gemini-2.5-flash`, `--mode
-semantic -k 5`, the first **20** of 25 questions (the run stopped before
-q21–q25 and those are still unanswered).
+All **25** questions, `gemini-2.5-flash`, `--mode semantic -k 5`:
 
 | metric | | |
 |---|---:|---|
-| n | 20 | |
-| sufficient accuracy | 0.90 | answerable 0.89, negative **1.00** |
-| citation recall | 0.84 | |
-| citation precision | 0.69 | the key allows `also_relevant` §§ |
+| n | 25 | |
+| sufficient accuracy | 0.92 | answerable 0.90, negative **1.00** |
+| citation recall | 0.86 | |
+| citation precision | 0.73 | the key allows `also_relevant` §§ |
 | verbatim figures ok | 1.00 | no misquoted numbers |
 | fabricated citations | **0** | nothing cited that was not retrieved |
 
 The two numbers that matter most are the cheap ones to get wrong. **Zero
 fabricated citations** and **1.00 on verbatim figures** mean the prompt's
-"quote the statute, cite only what you were given" constraints held across 20
-answers. **Negative accuracy 1.00** means both out-of-corpus questions (gym
-membership, the 2025 minimum-wage rate that lives in a *Rechtsverordnung*) were
-refused rather than improvised — the job no cosine threshold could do
-(notes.md §6).
+"quote the statute, cite only what you were given" constraints held across 25
+answers. **Negative accuracy 1.00** is 4 for 4: gym membership, the 2025
+minimum-wage rate that lives in a *Rechtsverordnung*, notice periods (§ 622
+BGB) and parental leave (BEEG/MuSchG) were all refused rather than improvised —
+the job no cosine threshold could do (notes.md §6).
 
-Precision 0.69 is the weak spot, and it is over-citation rather than error: the
+**Every one of the three failures is a retrieval failure.** q16 and q19 never
+received their gold § at all (ArbZG § 18, § 10 — the derogation problem below);
+q17 received BUrlG § 4 but not the § 5 that completes the answer. The
+generator's own contribution to the error count is zero. That is the single
+most useful thing the answer-side run established, and it says where the next
+work goes: retrieval, not prompting.
+
+Precision 0.73 is the weak spot, and it is over-citation rather than error: the
 model tends to cite most of what it was handed (q12 cites 3 §§ at 0.33, q19
 cites 4 at 0.25). Cheap to improve from the prompt side; nothing is *wrong* in
 those answers, there is just padding around the operative §.
@@ -235,12 +240,21 @@ ceiling and found two real bugs.
   system, so only imagined failure modes get tested. Real questions from real
   users are the one input that cannot be faked, and until they land every
   number here is an **upper bound**.
-- **The answer-side numbers are one model, one run, 20 questions.** They come
-  from a single `gemini-2.5-flash` pass; q21–q25 were never answered, and no
-  second backend has been run, so nothing separates "this system answers well"
-  from "this model answers well". The `--backend` switch exists precisely to
-  settle that and has not yet been used in anger. The Claude path
+- **The answer-side numbers are one model, one run.** All 25 questions, but a
+  single `gemini-2.5-flash` pass, so nothing separates "this system answers
+  well" from "this model answers well". The `--backend` switch exists precisely
+  to settle that and has not yet been used in anger. The Claude path
   (`ask_claude`) is still unexercised against the real API.
+- **`invented-hard` is not a difficulty ordering, and the aggregate hides
+  that.** Two of the twelve hard questions (q24, q25) are out-of-corpus
+  negatives, which test the `sufficient` boolean rather than retrieval — and
+  refusal is the system's strongest behaviour, so they score free. Three more
+  (q21–q23) avoid statute vocabulary but still have a single topically
+  findable §. The tier's real traps are the derogation and multi-section
+  questions, and *all three* of the run's failures sit there. Adding
+  questions to the tier can therefore move the headline numbers either way
+  without the system having changed, which is the same saturation trap the
+  easy tier fell into — see notes.md §11.
 - **One grading disagreement is unresolved, and it may be the key's fault.**
   q17 is scored wrong on `sufficient`: the key says answerable, the model said
   no. But the model's reasoning is right — retrieval gave it BUrlG § 4 (full

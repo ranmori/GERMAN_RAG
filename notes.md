@@ -65,7 +65,7 @@ Three reasons, in order of how much they matter here:
 | 3 | Embed + build index | ✅ done | `scripts/03_embed.py` |
 | 4 | Retrieve top-k for a question | ✅ done | `scripts/04_search.py` |
 | 5 | Answer in English, cite § | ✅ run live (gemini, free tier) | `scripts/05_answer.py` |
-| 6 | Evaluate on real questions | 🟡 retrieval done; answers 20/25 | `eval/` |
+| 6 | Evaluate on real questions | ✅ both graded; questions in-house | `eval/` |
 
 **Step 5 ran live on 2026-11-29.** The block was never really "no credentials",
 it was "no *Anthropic* credentials" — so step 5 grew a second backend speaking
@@ -73,14 +73,18 @@ the OpenAI-compatible protocol, and `--backend gemini` answers on a free tier
 with no card. Same prompt, same SCHEMA, so the two are comparable by
 construction. See §7 and the PRESETS table in the script.
 
-Step 6 is no longer blocked, just incomplete. Retrieval grading was always
-free and is done (§11). **Answer grading now has real numbers** on the first
-20 questions: sufficient accuracy 0.90, citation recall 0.84, precision 0.69,
-verbatim figures 1.00, **0 fabricated citations**, and 1.00 on the negative
-cases. The run stopped at q20 — q21–q25 are still unanswered, so this is 20/25
-and not a full pass.
+Step 6 is no longer blocked. Retrieval grading was always free and is done
+(§11). **Answer grading now has real numbers on all 25 questions:** sufficient
+accuracy 0.92 (answerable 0.90, negatives 4/4), citation recall 0.86,
+precision 0.73, verbatim figures 1.00, **0 fabricated citations**.
 
-Three things that only the live run could show:
+**The headline result: all three failures are retrieval failures.** q16 and
+q19 never received their gold § (ArbZG § 18, § 10 — §6's derogation problem);
+q17 got BUrlG § 4 but not the § 5 that completes it. The generator contributed
+zero errors of its own. Step 5 was the step I was most worried about and it is
+not where the remaining loss is — §12's territory is.
+
+Four things that only the live run could show:
 
 1. **The anti-fabrication constraints held.** Zero invented citations and zero
    misquoted figures across 20 answers. That was the single biggest risk in
@@ -97,6 +101,21 @@ Three things that only the live run could show:
    missing from its five sections. Graded against the corpus it failed; graded
    against the prompt it was right. §11 assumed the corpus without noticing
    there was a choice.
+4. **`invented-hard` is not a difficulty ordering.** I expected q21–q25 to
+   pull the numbers down, being hard-tier. They went *up* (0.90 → 0.92,
+   recall 0.84 → 0.86). Two of them (q24 notice periods, q25 parental leave)
+   are out-of-corpus negatives, so they test the `sufficient` boolean rather
+   than retrieval, and refusal is this system's strongest behaviour — free
+   marks. The other three avoid statute vocabulary but still have one
+   topically findable §. So the tier mixes three different kinds of hard:
+   *vocabulary-hard* (findable, just not phrased like the statute),
+   *out-of-corpus* (easy, if refusal works), and *structurally hard*
+   (derogations and multi-section answers — where every actual failure is).
+   Only the third kind is hard for the reason the tier was built. Which means
+   the aggregate can move either way as questions are added, with nothing
+   about the system having changed: the same saturation trap as the easy tier,
+   wearing different clothes. **Report the three kinds separately, or the
+   metric drifts.**
 
 The eval set is now **25 questions in two tiers**: the original 13, and 12
 *hard* ones written to avoid the statute's own vocabulary. That split was

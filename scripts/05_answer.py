@@ -324,12 +324,20 @@ def ask_claude(prompt: str, *, model: str, effort: str, show_thinking: bool) -> 
     return data
 
 
-def _resolve_backend(backend: str) -> tuple[str, str]:
-    """Return (base_url, api_key) for an OpenAI-compatible preset."""
+def _resolve_backend(backend: str, api_key: str | None = None) -> tuple[str, str]:
+    """Return (base_url, api_key) for an OpenAI-compatible preset.
+
+    An explicit `api_key` wins over the environment. The CLI never passes one
+    -- env vars are the right channel there -- but app.py serves several
+    visitors in one process, each bringing their own key. Threading it through
+    as an argument is the only safe way to do that: setting os.environ around
+    the call would be a race, and under concurrent requests one visitor's key
+    could be used for another's question.
+    """
     import os
 
     base_url, env_var = PRESETS[backend]
-    api_key = os.environ.get(env_var, "")
+    api_key = api_key or os.environ.get(env_var, "")
     # The local preset needs no real credential, but the OpenAI client library
     # and most servers still want *something* in the Authorization header.
     if not api_key:
@@ -369,7 +377,8 @@ def list_models(backend: str) -> int:
     return 0
 
 
-def ask_openai_compatible(prompt: str, *, model: str, backend: str) -> dict:
+def ask_openai_compatible(prompt: str, *, model: str, backend: str,
+                          api_key: str | None = None) -> dict:
     """Send the prompt to an OpenAI-compatible endpoint and validate the reply.
 
     Same prompt, same SCHEMA, same returned dict shape as ask_claude -- so step
@@ -391,7 +400,7 @@ def ask_openai_compatible(prompt: str, *, model: str, backend: str) -> dict:
     """
     import requests
 
-    base_url, api_key = _resolve_backend(backend)
+    base_url, api_key = _resolve_backend(backend, api_key)
     url = f"{base_url}/chat/completions"
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
 
@@ -416,10 +425,17 @@ def ask_openai_compatible(prompt: str, *, model: str, backend: str) -> dict:
     }
     r = post(body)
 
-    # A 400 here usually means "this model does not do json_schema". Retry in
-    # JSON-object mode rather than giving up -- but say so on stderr, because
-    # the weaker guarantee changes how much the eval's output can be trusted.
-    if r.status_code == 400:
+    # A 400 *can* mean "this model does not do json_schema" -- but it is also
+    # what a bad key, an unknown model id or a malformed body return, and
+    # retrying those in json_object mode just fails twice while printing a
+    # message that wrongly claims the schema guarantee was dropped. So only
+    # treat it as a schema refusal when the body actually says so; otherwise
+    # fall through and report the provider's own error.
+    schema_refused = (r.status_code == 400
+                      and any(term in r.text.lower() for term in
+                              ("response_format", "json_schema", "schema",
+                               "responseschema")))
+    if schema_refused:
         print(f"[{model} rejected json_schema; retrying in json_object mode "
               f"-- SCHEMA is no longer enforced by the server]", file=sys.stderr)
         body = dict(base_body)

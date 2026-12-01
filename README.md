@@ -13,6 +13,23 @@ A learning project, written to be read. [`notes.md`](notes.md) is the real
 document: ~1,000 lines on what was built, **why each decision went the way it
 did**, and the gotchas actually hit. This README is just the map.
 
+## Demo
+
+`app.py` is a Gradio front end built around the **eval**, not the answer box —
+all 25 graded questions with their marks, failures included and explained, the
+retrieved German text beside every answer, and a free-text box for your own
+questions.
+
+```sh
+py -m pip install -r requirements.txt
+py app.py                      # http://127.0.0.1:7860
+```
+
+Retrieval is free and offline, so it always runs; generating an answer for a
+*novel* question uses your own free Gemini key and nothing is stored. The 25
+gallery answers ship pre-computed, so the demo costs nothing to show and cannot
+be run up. Deployment to HF Spaces: [`deploy/DEPLOY.md`](deploy/DEPLOY.md).
+
 ## Why RAG rather than asking a model directly
 
 1. **Citations.** It can point at the § it actually retrieved.

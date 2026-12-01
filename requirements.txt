@@ -1,0 +1,17 @@
+# Serving dependencies: what app.py needs to answer questions from a
+# pre-built index. This is what a Space installs.
+#
+# Deliberately NO lxml. It is used only by scripts/02_parse.py to turn the
+# downloaded XML into chunks.jsonl, which happens once per law change on a
+# developer's machine -- never at serve time. See requirements-ingest.txt.
+#
+# gradio and sentence-transformers are pinned exactly: app.py is written
+# against their APIs and both churn across majors (this was built on gradio 6).
+# torch gets a range instead -- sentence-transformers picks a compatible build,
+# and pinning a patch version here is how a Space build breaks on a platform
+# that never published that exact wheel.
+gradio==6.32.0
+sentence-transformers==6.3.0
+torch>=2.4,<3
+numpy==2.5.4
+requests==2.34.2

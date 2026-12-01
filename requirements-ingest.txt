@@ -1,0 +1,8 @@
+# Rebuilding the corpus from scratch (steps 01-03) needs one thing more than
+# serving does: lxml, for parsing gesetze-im-internet.de XML in 02_parse.py.
+#
+# The split mirrors the boundary the project already draws -- ingest is
+# offline, run once per law change, and nothing about it belongs in a
+# deployed image.
+-r requirements.txt
+lxml>=5.0

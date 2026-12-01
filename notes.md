@@ -64,18 +64,39 @@ Three reasons, in order of how much they matter here:
 | 2 | Parse to one record per § | ✅ done | `scripts/02_parse.py` |
 | 3 | Embed + build index | ✅ done | `scripts/03_embed.py` |
 | 4 | Retrieve top-k for a question | ✅ done | `scripts/04_search.py` |
-| 5 | Answer in English, cite § | 🟡 written, not yet run live | `scripts/05_answer.py` |
-| 6 | Evaluate on real questions | 🟡 harness done, questions in-house | `eval/` |
+| 5 | Answer in English, cite § | ✅ run live (gemini, free tier) | `scripts/05_answer.py` |
+| 6 | Evaluate on real questions | 🟡 retrieval done; answers 20/25 | `eval/` |
 
-Step 5 is written and its retrieval + prompt assembly are verified via
-`--dry-run`. The API call itself has **not** been exercised: this machine has
-no Anthropic credentials and no `anthropic` package installed. See §7.
+**Step 5 ran live on 2026-11-29.** The block was never really "no credentials",
+it was "no *Anthropic* credentials" — so step 5 grew a second backend speaking
+the OpenAI-compatible protocol, and `--backend gemini` answers on a free tier
+with no card. Same prompt, same SCHEMA, so the two are comparable by
+construction. See §7 and the PRESETS table in the script.
 
-Step 6 splits along the same line. **Retrieval grading needs no API and is
-done and run** — real numbers, and they settled two deferred questions (§11).
-**Answer grading is written but blocked** on the same missing credentials as
-step 5; its scoring logic is covered by 10 passing unit tests, so it is the
-API path that is unverified, not the grading.
+Step 6 is no longer blocked, just incomplete. Retrieval grading was always
+free and is done (§11). **Answer grading now has real numbers** on the first
+20 questions: sufficient accuracy 0.90, citation recall 0.84, precision 0.69,
+verbatim figures 1.00, **0 fabricated citations**, and 1.00 on the negative
+cases. The run stopped at q20 — q21–q25 are still unanswered, so this is 20/25
+and not a full pass.
+
+Three things that only the live run could show:
+
+1. **The anti-fabrication constraints held.** Zero invented citations and zero
+   misquoted figures across 20 answers. That was the single biggest risk in
+   §7's design and it is now measured rather than hoped for.
+2. **"Fails confidently" was half right.** q16 (Chefarzt, ArbZG § 18) failed
+   exactly as predicted — fluent, cited, wrong. q19 (bakery, ArbZG § 10)
+   *refused* instead. The difference: a retrieved **prohibition** plus a
+   question about an exception looks incomplete, so the model balks; a
+   retrieved rule that merely *appears to apply* gives it nothing to balk at.
+   Confident failure needs an absence the context cannot reveal. Sharper claim
+   than §6's, and narrower.
+3. **The `sufficient` metric has an ambiguity the harness never had to face.**
+   q17 is marked wrong, but the model correctly identified that BUrlG § 5 was
+   missing from its five sections. Graded against the corpus it failed; graded
+   against the prompt it was right. §11 assumed the corpus without noticing
+   there was a choice.
 
 The eval set is now **25 questions in two tiers**: the original 13, and 12
 *hard* ones written to avoid the statute's own vocabulary. That split was
@@ -469,19 +490,48 @@ py scripts/05_answer.py --show-thinking "..."  # reasoning summary to stderr
 py scripts/05_answer.py --mode hybrid -k 8 "Mindestlohn 2025"
 ```
 
-### Status: written, not yet run against the API
+### Status: run live on the OpenAI-compatible path; the Claude path still isn't
 
-`--dry-run` is verified end to end — it loads the index, retrieves, and
-assembles the prompt. The live call has never executed, because this machine
-has neither the `anthropic` package nor credentials (`ANTHROPIC_API_KEY`
-unset, no `ANTHROPIC_AUTH_TOKEN`, no `ant` CLI profile). So treat the request
-shape below as *unvalidated against the server*: the first real run may still
-turn up a 400.
+Two backends, one prompt, one SCHEMA (§7a below). They are not equally proven:
 
-To finish: `py -m pip install anthropic`, then either export
+- **`--backend gemini` (and the other OpenAI-compatible presets): exercised.**
+  20 answers on 2026-11-29 with `gemini-2.5-flash`. The request shape is
+  validated against a real server, including two things the mock did not
+  predict — see §7a.
+- **`--backend claude`: still unvalidated.** This machine has neither the
+  `anthropic` package nor credentials (`ANTHROPIC_API_KEY` unset, no
+  `ANTHROPIC_AUTH_TOKEN`, no `ant` CLI profile), so `ask_claude` and
+  everything specific to it — `effort`, thinking blocks, the
+  `server-side-fallback` beta — remain *unvalidated against the server*. The
+  first real run may still turn up a 400.
+
+The useful part of being blocked for a while: it forced the generator to become
+a swappable backend instead of a hardcoded SDK call. That is a better design
+than the one credentials would have bought, and it is why "the answer was
+wrong" and "this model is weak at German" are now separable questions.
+
+To finish the Claude path: `py -m pip install anthropic`, then either export
 `ANTHROPIC_API_KEY` or install the `ant` CLI and run `ant auth login` (the
 script's zero-arg `anthropic.Anthropic()` picks up either without code
 changes).
+
+### 7a. What the live run taught that the mock server did not
+
+Both were caught by running it, not by reading it:
+
+1. **Thinking tokens are billed against `max_tokens`, and spent first.**
+   `MAX_TOKENS_OPENAI` started at 2000 — generous for a ~600-token answer. The
+   eval died on q03 with `finish_reason: "length"` and **zero** visible
+   output: Gemini 2.5 spent the whole budget reasoning before emitting a byte.
+   Now 8000. The headroom is for thinking, not for a longer answer, which is
+   why the constant carries that comment.
+2. **Markdown fences survive an explicit instruction not to use them.** Asked
+   for JSON only, models still wrap it in ```json. Stripping the fence is three
+   lines and not optional.
+
+Neither is a German-labour-law problem, which is the point — the mock verified
+*my* understanding of the protocol, and these are the parts where my
+understanding was wrong.
 
 ### What it does
 

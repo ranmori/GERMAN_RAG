@@ -14,21 +14,49 @@ is the default.
 |---|---|---|
 | cost | **free** | HF PRO (~$9/mo) |
 | the graded 25-question eval | ✅ all of it | ✅ |
-| live free-text retrieval | ❌ runs locally instead | ✅ |
+| live free-text retrieval | ✅ in the visitor's browser | ✅ server-side |
+| answer generation | ✅ visitor's key, direct to Google | ✅ |
+| cost to the visitor | 572 MB once, opt-in | none |
 | build time | none, serves instantly | ~500 MB model download |
 | sleeps when idle | never | yes |
 
-The static page loses less than it sounds. The eval was always the centrepiece,
-and it is **precomputed data** — grades, answers, citations and the retrieved
-German text all bake into one 163 kB HTML file. Only the free-text box genuinely
-needs a process, because an arbitrary question needs the ~500 MB
-`intfloat/multilingual-e5-base`. (The *index* is trivial — 0.3 MB, 82×768
-float32, brute-force cosine over 82 rows is microseconds. The model is the only
-reason this ever needed a server, and the reason serverless was ruled out.)
+The static page gives up almost nothing. The eval is **precomputed data** —
+grades, answers, citations and the retrieved German text bake into one 169 kB
+HTML file. And the live box turned out to be possible too: the *index* is
+trivial (0.25 MB, 82×768 float32; cosine over 82 rows is microseconds), so the
+only thing that ever needed a server was embedding the query — and
+transformers.js does that in the browser with the same
+`intfloat/multilingual-e5-base`.
 
-There is deliberately **no client-side search substitute** on the static page.
-A lexical JS index would be easy and would contradict the project's own finding
-that BM25 scores 0.021 MRR on English questions here.
+Generation works client-side as well. Google's OpenAI-compatible endpoint sends
+CORS headers for the Space origin and permits the `authorization` header, so a
+visitor's key goes straight from their browser to Google. There is no backend
+here to proxy or leak it.
+
+### Why fp16 and not int8
+
+The page quotes measured numbers, so the live box has to *be* the measured
+system. Against Python (`deploy/test_embedding.mjs`):
+
+| dtype | size | min cosine | top-5 exact | max score delta |
+|---|---:|---:|---:|---:|
+| q8 / int8 | 278 MB | 0.979 | **1/7** | 0.021 |
+| **fp16** | **555 MB** | **1.00000** | **7/7** | 0.00006 |
+| fp32 | 1110 MB | 1.00000 | 7/7 | 0.00001 |
+
+int8 halves the download and **reorders results** — in one case changing which
+sections appeared at all. That is this corpus biting: E5 cosines sit in a
+~0.05-wide band (notes.md §6), so sections are near-tied and a 0.02
+perturbation reshuffles them. fp32 passing proves the pooling and the
+`"query: "` prefix match step 03, so this is faithful, not merely close.
+
+Hence 572 MB (model + tokenizer), behind an explicit button, with
+`corpus.json` and `vectors.bin` as separate fetches — a visitor who only reads
+the eval downloads none of it.
+
+There is still deliberately **no lexical fallback**. BM25 scores 0.021 MRR on
+English questions here, and shipping it as "search" would contradict the
+finding the page reports.
 
 ## Run it locally first
 
@@ -70,9 +98,29 @@ once: a Python-level `\"` collapsed inside the template and emitted
 `class="k"` unescaped. Reading it did not catch that; running it did.
 
 ```sh
-npm install jsdom                 # not a project dependency
-node deploy/test_static.js deploy/static/index.html
+py deploy/build_static.py --fixture          # page + the test fixture
+
+npm install jsdom                            # neither is a project dependency
+node deploy/test_static.js deploy/static/index.html   # 22 checks, the gallery
+node deploy/test_search.mjs                           # retrieval + prompt parity
+
+npm install @huggingface/transformers        # only for the dtype test
+node deploy/test_embedding.mjs               # fp16 vs python (downloads 555 MB)
+node deploy/test_embedding.mjs q8 fp16       # reproduce the comparison above
 ```
+
+`test_search.mjs` is the important one for day-to-day work: it loads the real
+`deploy/assets/search.js` the page ships and asserts that `buildPrompt`
+produces **byte-identical** output to `build_prompt()` in `scripts/05_answer.py`
+for all 25 eval questions, that `loadIndex` parses `vectors.bin` correctly, and
+that `topK` reproduces Python's ordering (delta ~1e-8). It also fails if the
+dtype is changed away from fp16.
+
+The browser needs its own copy of `build_prompt`, and a second implementation
+of anything is the drift this project keeps warning about — so if you edit the
+Python prompt, that test fails and tells you to update the JS. `SYSTEM`,
+`SCHEMA` and `query_prefix` are *not* duplicated: they are read from
+`05_answer.py` and the index metadata at build time.
 
 If you install jsdom somewhere other than this directory, point node at it —
 `require` resolves relative to the *script*, not your shell's cwd:

@@ -17,3 +17,7 @@ data/
 # rather than being source. eval/results_retrieval.json IS tracked: it is free
 # to regenerate and useful to diff across changes.
 eval/runs/
+
+# Dev fixture for deploy/test_search.mjs and test_embedding.mjs: regenerated
+# by `py deploy/build_static.py --fixture`, and it embeds float vectors.
+deploy/_prompts.json

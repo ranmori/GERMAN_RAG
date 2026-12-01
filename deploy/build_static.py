@@ -228,6 +228,58 @@ CALLOUTS = {
     ),
 }
 
+def write_prompt_fixture() -> int:
+    """Python's exact build_prompt() output for every eval question.
+
+    search.js reimplements build_prompt in JS because the browser must build
+    prompts for arbitrary queries, and a second implementation is exactly the
+    drift this project keeps warning about. The guard is this fixture:
+    deploy/test_search.mjs loads the real search.js and asserts byte equality
+    against these, so changing the Python breaks the test rather than silently
+    making the live box a different system from the graded one.
+
+    Written to deploy/, NOT deploy/static/ -- everything in static/ is uploaded
+    to the Space, and this is a dev artefact.
+    """
+    answer = load_by_path(ROOT / "scripts" / "05_answer.py", "answer05c")
+    grade = load_by_path(ROOT / "eval" / "grade_answers.py", "grade06c")
+    search = answer.load_search()
+    index = search.load_index(search.INDEX_DIR, strict=True)
+    by_id = {c["id"]: c for c in index["chunks"]}
+
+    run_file = ROOT / "eval" / "runs" / "answers.jsonl"
+    run = {r["qid"]: r for r in grade.load_run(run_file).values() if r.get("answer")}
+
+    cases = []
+    for q in grade.load_questions():
+        rec = run.get(q["qid"])
+        if rec is None:
+            continue
+        hits = [dict(by_id[h["id"]], rank=h["rank"], score=h["score"])
+                for h in rec["retrieved"] if h["id"] in by_id]
+        cases.append({"qid": q["qid"], "question": q["question"], "hits": hits,
+                      "expected": answer.build_prompt(q["question"], hits)})
+
+    # Reference query vectors + Python's top-5, so the test can also exercise
+    # the parts of search.js that the prompt check does not touch: reading
+    # vectors.bin as float32, and the topK arithmetic. The embedding model
+    # itself is verified separately (fp16 vs Python: cosine 1.00000).
+    probes = []
+    for q in ["How long a break do I get on an eight hour day?",
+              "Sind Zuschlaege fuer Nachtarbeit steuerfrei?",
+              "Unser Chefarzt haengt regelmaessig 14 Stunden am Stueck in der Klinik."]:
+        vec = search.embed_query(index, q)
+        hits = search.search(index, q, k=5, mode="semantic")
+        probes.append({"q": q,
+                       "vec": [float(x) for x in vec],
+                       "top5": [{"id": h["id"], "score": float(h["score"])} for h in hits]})
+
+    out = ROOT / "deploy" / "_prompts.json"
+    out.write_text(json.dumps({"cases": cases, "probes": probes}, ensure_ascii=False),
+                   encoding="utf-8")
+    return len(cases)
+
+
 PAGE = """<!doctype html>
 <html lang="en">
 <head>
@@ -710,6 +762,8 @@ py app.py                    # http://127.0.0.1:7860</pre>
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--open", action="store_true", help="open the result in a browser")
+    ap.add_argument("--fixture", action="store_true",
+                    help="also write deploy/_prompts.json for deploy/test_search.mjs")
     args = ap.parse_args()
 
     data = collect()
@@ -732,6 +786,11 @@ def main() -> int:
     n_sec, n_bytes = emit_corpus(OUT.parent)
     print(f"  live: corpus.json ({n_sec} sections) + vectors.bin "
           f"({n_bytes / 1e3:.0f} kB) + search.js + search-ui.js")
+
+    if args.fixture:
+        n = write_prompt_fixture()
+        print(f"  fixture: deploy/_prompts.json ({n} questions) "
+              f"-> node deploy/test_search.mjs")
 
     s = data["summary"]
     print(f"{OUT.relative_to(ROOT).as_posix()}  {OUT.stat().st_size / 1e3:.1f} kB")

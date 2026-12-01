@@ -131,7 +131,59 @@ def collect() -> dict:
         "entries": entries,
         "sections": sections,
         "corpus": {"sections": len(index["chunks"])},
+        # For the live box. SYSTEM and SCHEMA are taken from 05_answer.py
+        # rather than restated, so the browser sends the same prompt and
+        # enforces the same reply shape as the eval did -- the page quotes
+        # measured numbers, so it has to BE the measured system. query_prefix
+        # comes from the index metadata for the same reason step 4 reads it
+        # there: a second definition is how it silently drifts.
+        "live": {
+            "system": answer.SYSTEM,
+            "schema": answer.SCHEMA,
+            "query_prefix": index["meta"].get("query_prefix", ""),
+            "model": "gemini-2.5-flash",
+            "max_tokens": answer.MAX_TOKENS_OPENAI,
+            "k_default": 5,
+        },
     }
+
+
+def emit_corpus(out_dir: Path) -> tuple[int, int]:
+    """Write corpus.json + vectors.bin for the live box.
+
+    Separate files, not inlined: a visitor who only reads the eval should not
+    download the whole corpus and index, and the browser caches these two
+    independently of the page.
+
+    vectors.bin is the raw float32 matrix in row order, exactly as
+    vectors.npy holds it -- already L2-normalised by step 03, so the browser's
+    dot product is cosine with no further work.
+    """
+    answer = load_by_path(ROOT / "scripts" / "05_answer.py", "answer05b")
+    search = answer.load_search()
+    index = search.load_index(search.INDEX_DIR, strict=True)
+    vectors = search.load_vectors(index)
+
+    import numpy as np
+    vec = np.ascontiguousarray(vectors, dtype="<f4")    # little-endian f32
+    (out_dir / "vectors.bin").write_bytes(vec.tobytes())
+
+    # Full records: build_prompt needs law_title and source_url, which the
+    # gallery's trimmed section dict does not carry.
+    corpus = {
+        "dim": int(vec.shape[1]),
+        "ids": [c["id"] for c in index["chunks"]],
+        "sections": {c["id"]: {"id": c["id"], "law": c.get("law", ""),
+                               "law_title": c.get("law_title", ""),
+                               "section": c.get("section", ""),
+                               "title": c.get("title", ""),
+                               "text": c.get("text", ""),
+                               "source_url": c.get("source_url", "")}
+                     for c in index["chunks"]},
+    }
+    (out_dir / "corpus.json").write_text(
+        json.dumps(corpus, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    return len(corpus["ids"]), vec.nbytes
 
 
 # The three failures, in prose. The mechanism is the interesting part and no
@@ -374,22 +426,76 @@ PAGE = """<!doctype html>
     questions are added, with nothing about the system having changed.</p>
   </div>
 
-  <h2>Live retrieval runs locally</h2>
+  <h2>Ask it yourself</h2>
   <p class="sub">
-    This page is static, so the free-text box isn't here: an arbitrary question needs
-    the ~500 MB embedding model, which needs a Python process. There is deliberately
-    <strong>no client-side search substitute</strong> — a lexical JS index would be
-    easy and would contradict the finding above. The full app, with live retrieval
-    over all __NSEC__ sections and optional answer generation, is one command:
+    This page is static — there is no server anywhere. Retrieval runs
+    <strong>in your browser</strong>: the same
+    <code class="mono">intfloat/multilingual-e5-base</code> that built the index,
+    via transformers.js, scoring all __NSEC__ sections locally.
+  </p>
+  <p class="note">
+    <strong>It is fp16, not int8, and that was measured.</strong> Against Python on
+    7 questions, fp16 reproduces the embeddings at cosine <strong>1.00000</strong>
+    with identical top-5 ordering 7/7. int8 — half the download — gives 0.979–0.991
+    and matches the ordering only <strong>1/7</strong>, sometimes changing which
+    sections appear at all. That is this corpus biting: E5 cosines sit in a
+    ~0.05-wide band, so sections are near-tied and a 0.02 perturbation reshuffles
+    them. A cheaper model would make this box stop being the system whose numbers
+    are at the top of the page. Hence 572 MB, and hence a button rather than an
+    automatic download.
+  </p>
+  <p>
+    <button id="live-load" class="qbtn" style="border:1px solid var(--line);
+      border-radius:var(--radius); max-width:360px; font-weight:600">
+      Enable live search (downloads 572 MB, cached)
+    </button>
+  </p>
+  <p id="live-status" class="meta">The graded eval above needs none of this — it is
+    already on the page.</p>
+  <div class="layout" style="grid-template-columns:1fr">
+    <div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center">
+        <input id="live-q" disabled placeholder="Wie lange Pause bei acht Stunden?"
+          style="flex:1 1 320px; padding:9px 11px; border:1px solid var(--line);
+            border-radius:var(--radius); background:var(--panel); color:var(--ink);
+            font:inherit">
+        <button id="live-ask" disabled class="qbtn"
+          style="border:1px solid var(--line); border-radius:var(--radius);
+            max-width:110px; font-weight:600">Ask</button>
+      </div>
+      <p class="meta" style="margin:10px 0 0">
+        sections in the prompt (k)
+        <input id="live-k" type="number" min="1" max="10" value="5"
+          style="width:60px; padding:3px 6px; border:1px solid var(--line);
+            border-radius:6px; background:var(--panel); color:var(--ink)">
+        &nbsp;·&nbsp; optional Gemini key, for an English answer
+        <input id="live-key" type="password" placeholder="sent only to Google"
+          style="width:220px; padding:3px 6px; border:1px solid var(--line);
+            border-radius:6px; background:var(--panel); color:var(--ink)">
+      </p>
+      <p class="meta">
+        Try:
+        <button class="mono" data-example="How long a break do I get on an eight hour day?">a plain one</button>
+        <button class="mono" data-example="Sind Zuschlaege fuer Nachtarbeit steuerfrei?">German</button>
+        <button class="mono" data-example="Unser Chefarzt haengt regelmaessig 14 Stunden am Stueck in der Klinik. Muessen wir als Verwaltung da eingreifen?">the q16 trap</button>
+        <button class="mono" data-example="My wife is due in April. How much leave can I take once the baby arrives?">out of corpus</button>
+      </p>
+    </div>
+  </div>
+  <div class="layout" style="margin-top:14px">
+    <div id="live-answer"></div>
+    <div id="live-sources"></div>
+  </div>
+  <p class="sub" style="margin-top:22px">
+    Your key is sent directly from your browser to Google and nowhere else — there is
+    no backend here to proxy it. The prompt is byte-identical to the one the eval
+    used (a test asserts that against all 25 questions), so a question you ask here
+    is handled exactly as a graded one was. The full app also runs locally:
   </p>
   <pre class="sh">git clone https://github.com/ranmori/german_RAG
 cd german_RAG/Rag
 py -m pip install -r requirements.txt
 py app.py                    # http://127.0.0.1:7860</pre>
-  <p class="sub">Retrieval is free and offline. Generating an answer for a novel
-    question uses your own free
-    <a href="https://aistudio.google.com/apikey">Google AI Studio</a> key; nothing is
-    stored.</p>
 
   <h2>Known limits</h2>
   <p class="sub">
@@ -591,6 +697,11 @@ py app.py                    # http://127.0.0.1:7860</pre>
   render(0);
 })();
 </script>
+<!-- Live search. Real .js files, not strings in the generator: an earlier
+     Python-level escape collapsed inside this template and emitted broken JS,
+     so new code stays in files node can also import and test. -->
+<script src="search.js"></script>
+<script src="search-ui.js"></script>
 </body>
 </html>
 """
@@ -612,6 +723,15 @@ def main() -> int:
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(html, encoding="utf-8", newline="\n")
+
+    # The live box's three extra files: two hand-written scripts copied as-is,
+    # and the corpus + index it fetches on demand.
+    import shutil
+    for name in ("search.js", "search-ui.js"):
+        shutil.copyfile(ROOT / "deploy" / "assets" / name, OUT.parent / name)
+    n_sec, n_bytes = emit_corpus(OUT.parent)
+    print(f"  live: corpus.json ({n_sec} sections) + vectors.bin "
+          f"({n_bytes / 1e3:.0f} kB) + search.js + search-ui.js")
 
     s = data["summary"]
     print(f"{OUT.relative_to(ROOT).as_posix()}  {OUT.stat().st_size / 1e3:.1f} kB")

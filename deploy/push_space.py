@@ -164,12 +164,14 @@ def main() -> int:
         commit_message="Source: pipeline, eval harness, prebuilt index, graded run",
     )
     if args.sdk == "static":
-        api.upload_file(
-            path_or_fileobj=str(page),
-            path_in_repo="index.html",
+        # Everything in deploy/static/ goes to the Space ROOT: index.html plus
+        # the live box's search.js, search-ui.js, corpus.json and vectors.bin,
+        # which the page fetches by bare name.
+        api.upload_folder(
+            folder_path=str(page.parent),
             repo_id=args.space,
             repo_type="space",
-            commit_message="The graded eval, as a self-contained page",
+            commit_message="The graded eval and in-browser live search",
         )
     # Uploaded separately because the Space needs this file AS README.md at the
     # root, and the project's own README.md is a different document.
